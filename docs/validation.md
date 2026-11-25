@@ -24,7 +24,13 @@ Full unit-test output: [`docs/unittest-output.txt`](unittest-output.txt).
 
 ### Acceptance harness note (important, stated honestly)
 
-The handout asks for browser acceptance with the **Playwright MCP** integration.
+| Tool named in the handout | Availability here | What was used instead |
+| --- | --- | --- |
+| ngspice | available (47) | used directly |
+| Playwright **MCP** | **not available** | local Playwright Python script driving installed Chrome |
+| **Impeccable** skill | **not available** (not installed; Node/npx absent) | manual UI review of desktop/mobile screenshots + layout polish |
+| GitHub push | **no remote / credentials configured** | local git commit; see final submission message |
+
 Playwright MCP was **not available** in this environment, so no MCP results are
 claimed. Instead, `tests/browser_acceptance.py` drives the **installed Chrome**
 through the Playwright Python library (Chromium via `channel="chrome"`,
@@ -33,6 +39,10 @@ writes the screenshots cited below. This is a local Playwright script, not MCP.
 
 The in-app OpenCode browser was also used during development to inspect the
 pages and console; the repeatable B1–B8 evidence is the Playwright script.
+
+Impeccable was not run; the UI was reviewed from the generated desktop and
+mobile captures, then adjusted (field grouping, mobile breakpoints, KPI
+formatting, favicon, error-state copy) and re-verified.
 
 ### Reference values used by the checks
 
@@ -195,6 +205,8 @@ Screenshots:
   the final submission message; pushing requires a remote chosen by the author.
 * **Playwright MCP was unavailable**; acceptance used the local Playwright
   Python script against installed Chrome (see §1).
+* **Impeccable was unavailable** (skill not installed, Node/npx absent); the UI
+  was reviewed manually from the captures and refined, then re-tested.
 * The **`QN3904` model is generic**, not a measured 2N3904 and not the
   instructor starter-kit model (none was present on this machine). It is a
   normal netlist line and can be replaced without UI changes.
