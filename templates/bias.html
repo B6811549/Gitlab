@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}DC Bias Calculator · Lab 3{% endblock %}
+
+{% block content %}
+<div class="workspace bias-workspace">
+
+  <section class="panel">
+    <div class="panel-head">
+      <p class="kicker">LAB 3 · ANALYTICAL DC BIAS</p>
+      <h1>Bias Calculator</h1>
+      <p class="lead">ผลจากสมการประมาณ (β และ VBE คงที่) ใช้เป็น reference อิสระจาก ngspice — ไม่ใช่ผลจำลอง SPICE</p>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="Bias mode">
+      <button type="button" role="tab" data-bias-tab="fixed" {% if bias_mode == 'fixed' %}class="active" aria-selected="true"{% else %}aria-selected="false"{% endif %}>Fixed</button>
+      <button type="button" role="tab" data-bias-tab="emitter" {% if bias_mode == 'emitter' %}class="active" aria-selected="true"{% else %}aria-selected="false"{% endif %}>Emitter</button>
+      <button type="button" role="tab" data-bias-tab="divider" {% if bias_mode == 'divider' %}class="active" aria-selected="true"{% else %}aria-selected="false"{% endif %}>Voltage Divider</button>
+    </div>
+
+    {% for key, title in bias_titles.items() %}
+    <form method="post" action="{{ url_for('bias') }}" class="bias-form" data-bias-form="{{ key }}" {% if bias_mode != key %}hidden{% endif %} novalidate>
+      <input type="hidden" name="bias_mode" value="{{ key }}">
+      <h2 class="bias-form-title">{{ title }}</h2>
+      <div class="field-grid">
+        {% for f in bias_fields[key] %}
+        <label class="field">
+          <span class="field-label">{{ f.label }} <span class="unit">{{ f.unit }}</span></span>
+          <input type="number" name="{{ f.key }}" value="{{ bias_forms[key][f.key] }}" min="{{ f.min }}" max="{{ f.max }}" step="any" inputmode="decimal">
+        </label>
+        {% endfor %}
+      </div>
+      <button type="submit" class="run-button"><span class="run-icon" aria-hidden="true">▶</span> Calculate bias</button>
+      <p class="form-note">
+        {% if key == 'fixed' %}VCC → RB → base, emitter ต่อกราวด์
+        {% elif key == 'emitter' %}VCC → RB → base และ RE ต่อจาก emitter ลงกราวด์
+        {% else %}R1/R2 สร้าง VBB และ RB = R1‖R2 ให้ base{% endif %}
+      </p>
+    </form>
+    {% endfor %}
+
+    {% if errors %}
+    <div class="alert error" role="alert">
+      <strong>ตรวจค่าอินพุต</strong>
+      <ul>{% for message in errors %}<li>{{ message }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+  </section>
+
+  <aside class="panel bias-result-panel">
+    <div class="panel-head result-head">
+      <div>
+        <p class="kicker">ANALYTICAL RESULT</p>
+        <h2>{{ result.label if result else 'ผลการคำนวณ' }}</h2>
+      </div>
+      <span class="status-pill {{ status }}">{% if status == 'success' %}Success{% elif status == 'error' %}Error{% else %}ยังไม่คำนวณ{% endif %}</span>
+    </div>
+
+    {% if result %}
+    <div class="provenance-line">
+      <span class="tag analytical">Analytical</span>
+      <span>β = {{ bias_forms[bias_mode].beta }}</span>
+      <span>VBE = {{ bias_forms[bias_mode].vbe }} V</span>
+      <span class="tag">ไม่ใช่ SPICE</span>
+    </div>
+
+    <div class="kpi-row two-up">
+      <div class="kpi"><span>IC</span><b>{{ result.ic_ma|num(3) }} <small>mA</small></b><i>collector current</i></div>
+      <div class="kpi"><span>VCE</span><b>{{ result.vce|num(3) }} <small>V</small></b><i>collector–emitter</i></div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Quantity</th><th>Value</th><th>Unit</th></tr></thead>
+        <tbody>
+          <tr><td>IB</td><td class="num">{{ result.ib_ma|num(3) }}</td><td>mA</td></tr>
+          <tr><td>IC</td><td class="num">{{ result.ic_ma|num(3) }}</td><td>mA</td></tr>
+          <tr><td>IE</td><td class="num">{{ result.ie_ma|num(3) }}</td><td>mA</td></tr>
+          <tr><td>VB</td><td class="num">{{ result.vb|num(3) }}</td><td>V</td></tr>
+          <tr><td>VE</td><td class="num">{{ result.ve|num(3) }}</td><td>V</td></tr>
+          <tr><td>VC</td><td class="num">{{ result.vc|num(3) }}</td><td>V</td></tr>
+          <tr><td>VCE</td><td class="num">{{ result.vce|num(3) }}</td><td>V</td></tr>
+          <tr><td>Operating region</td><td class="region">{{ result.region }}</td><td>—</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note-card">
+      <h3>สมการที่ใช้</h3>
+      <p class="formula">{{ result.formula }}</p>
+      <p class="muted">{{ result.notes }} · สมมติ β คงที่และ VBE คงที่ตลอดช่วงการทำงาน</p>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <p class="empty-title">เลือกโหมด bias แล้วกด Calculate</p>
+      <p>หน้านี้คงความสามารถเดิมของ Lab 3 ไว้ทั้ง Fixed, Emitter และ Voltage Divider</p>
+    </div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,4 @@
+# Only needed to re-run the browser acceptance script (tests/browser_acceptance.py).
+# The simulator itself needs Flask only.
+-r requirements.txt
+playwright==1.65.2

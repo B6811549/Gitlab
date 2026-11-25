@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+
+# Local run artefacts
+server.out.log
+server.err.log
+*.log
+*.dat
+*.raw
+
+# Test / tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Keep the evidence, do not ignore it:
+# docs/captures/*.png and docs/validation-results.json are committed on purpose.

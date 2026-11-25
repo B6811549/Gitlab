@@ -1,0 +1,250 @@
+[
+  {
+    "case": "B1",
+    "check": "fixed analytical IC",
+    "expected": "4.708 mA",
+    "observed": "4.708 mA",
+    "pass": true,
+    "evidence": "/bias?mode=fixed"
+  },
+  {
+    "case": "B1",
+    "check": "emitter analytical IC",
+    "expected": "3.314 mA",
+    "observed": "3.314 mA",
+    "pass": true,
+    "evidence": "/bias?mode=emitter"
+  },
+  {
+    "case": "B1",
+    "check": "divider analytical IC",
+    "expected": "1.230 mA",
+    "observed": "1.23 mA",
+    "pass": true,
+    "evidence": "/bias?mode=divider"
+  },
+  {
+    "case": "B2",
+    "check": "status",
+    "expected": "Success",
+    "observed": "Success",
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B2",
+    "check": "VB",
+    "expected": "≈ 2.004 V",
+    "observed": "2.004 V",
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B2",
+    "check": "VCE",
+    "expected": "≈ 7.754 V",
+    "observed": "7.754 V",
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B2",
+    "check": "IC",
+    "expected": "≈ 1.324 mA",
+    "observed": "1.324 mA",
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B2",
+    "check": "region",
+    "expected": "Active",
+    "observed": "Active",
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B2",
+    "check": "engine provenance",
+    "expected": "ngspice + run id + model",
+    "observed": "ngspice Run 9a1c87a041 ngspice-47 Model QN3904 54 ms ข้อมูลจาก solver จริง",
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B2",
+    "check": "netlist visible",
+    "expected": "Q1 vc vb ve QN3904",
+    "observed": true,
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B3",
+    "check": "IC follows analytical divider within 8%",
+    "expected": "0.946 mA ± 8%",
+    "observed": "0.919 mA (2.9% off)",
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B3",
+    "check": "VCE follows analytical divider within 0.2 V",
+    "expected": "8.495 V ± 0.2 V",
+    "observed": "8.591 V",
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B3",
+    "check": "results are not identical to defaults",
+    "expected": "VCE ≠ 7.754 V",
+    "observed": "8.591 V vs 7.754 V",
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B4",
+    "check": "frequency points",
+    "expected": "> 100",
+    "observed": 301,
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B4",
+    "check": "two Bode charts (magnitude + phase)",
+    "expected": 2,
+    "observed": 2,
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B4",
+    "check": "gain at 1 kHz",
+    "expected": "+4.89 dB",
+    "observed": "+4.89 dB",
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B4",
+    "check": "low corner fL",
+    "expected": "1.786 Hz",
+    "observed": "1.786 Hz",
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B4",
+    "check": "high corner fH",
+    "expected": "128.7 MHz",
+    "observed": "128.7 MHz",
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B5",
+    "check": "Vin peak",
+    "expected": "10 mV",
+    "observed": "10 mV",
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B5",
+    "check": "Vout peak",
+    "expected": "17.594 mV",
+    "observed": "17.594 mV",
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B5",
+    "check": "phase inversion",
+    "expected": "กลับเฟส 180°",
+    "observed": "กลับเฟส 180°",
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B5",
+    "check": "waveform series",
+    "expected": 2,
+    "observed": 2,
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B6",
+    "check": "Vout peak doubles with 20 mV source",
+    "expected": "≈ 35.188 mV",
+    "observed": "35.186 mV",
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B6",
+    "check": "Vin peak follows input",
+    "expected": "≈ 20 mV",
+    "observed": "19.999 mV",
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B7",
+    "check": "error state shown",
+    "expected": "Error + RE range message",
+    "observed": "Error",
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B7",
+    "check": "no successful result",
+    "expected": 0,
+    "observed": 0,
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B7",
+    "check": "message explains RE",
+    "expected": "RE must be within range",
+    "observed": "RE (kΩ): ต้องอยู่ระหว่าง 0.001 – 100",
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B8",
+    "check": "desktop 1280 px has no horizontal overflow",
+    "expected": 0,
+    "observed": 0,
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B8",
+    "check": "mobile 390 px has no horizontal overflow",
+    "expected": 0,
+    "observed": 0,
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "B8",
+    "check": "mobile AC view has no horizontal overflow",
+    "expected": 0,
+    "observed": 0,
+    "pass": true,
+    "evidence": ""
+  },
+  {
+    "case": "ALL",
+    "check": "no browser console errors",
+    "expected": "none",
+    "observed": [],
+    "pass": true,
+    "evidence": ""
+  }
+]

@@ -1,0 +1,20 @@
+test_divider_bias_reference_values (test_lab04.AnalyticalBiasTests.test_divider_bias_reference_values) ... ok
+test_emitter_bias_is_lower_than_fixed_bias (test_lab04.AnalyticalBiasTests.test_emitter_bias_is_lower_than_fixed_bias) ... ok
+test_fixed_bias_reference_values (test_lab04.AnalyticalBiasTests.test_fixed_bias_reference_values) ... ok
+test_zero_resistance_is_rejected (test_lab04.AnalyticalBiasTests.test_zero_resistance_is_rejected) ... ok
+test_bias_page_computes_divider (test_lab04.FormValidationTests.test_bias_page_computes_divider) ... ok
+test_bias_page_renders (test_lab04.FormValidationTests.test_bias_page_renders) ... ok
+test_non_numeric_input_is_reported (test_lab04.FormValidationTests.test_non_numeric_input_is_reported) ... ok
+test_stop_must_exceed_start (test_lab04.FormValidationTests.test_stop_must_exceed_start) ... ok
+test_zero_re_is_reported_not_simulated (test_lab04.FormValidationTests.test_zero_re_is_reported_not_simulated) ... ok
+test_ac_and_transient_netlists_use_their_own_analysis (test_lab04.NetlistTests.test_ac_and_transient_netlists_use_their_own_analysis) ... ok
+test_dc_netlist_contains_reference_circuit (test_lab04.NetlistTests.test_dc_netlist_contains_reference_circuit) ... ok
+test_ac_sweep_has_real_points_and_gain (test_lab04.SpiceIntegrationTests.test_ac_sweep_has_real_points_and_gain) ... ok
+test_dc_operating_point (test_lab04.SpiceIntegrationTests.test_dc_operating_point) ... ok
+test_transient_is_inverted_and_tracks_amplitude (test_lab04.SpiceIntegrationTests.test_transient_is_inverted_and_tracks_amplitude) ... ok
+test_transient_scales_with_source_amplitude (test_lab04.SpiceIntegrationTests.test_transient_scales_with_source_amplitude) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.741s
+
+OK

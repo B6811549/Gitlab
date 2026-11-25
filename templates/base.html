@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}BJT CE Amplifier Simulator{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f2b3d'/%3E%3Cpath d='M9 8v16M9 16h8M17 8v16M20 12l5 4-5 4' stroke='%237fc9bd' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-kicker">ENG29 2121 · LAB 04</span>
+      <a class="brand-title" href="{{ url_for('index') }}">BJT CE Amplifier Simulator <span class="version">v1</span></a>
+    </div>
+    <nav class="topnav" aria-label="หน้าหลัก">
+      <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}class="active" aria-current="page"{% endif %}>Simulator</a>
+      <a href="{{ url_for('bias') }}" {% if request.endpoint == 'bias' %}class="active" aria-current="page"{% endif %}>DC Bias · Lab 3</a>
+    </nav>
+    <div class="engine-chip {{ 'ok' if engine.available else 'bad' }}" title="{{ engine.path or 'ngspice executable not found' }}">
+      <span class="dot" aria-hidden="true"></span>
+      <span>{{ engine.version if engine.available else 'ngspice not found' }}</span>
+    </div>
+  </div>
+</header>
+
+<main class="page">
+{% block content %}{% endblock %}
+</main>
+
+<footer class="page-footer">
+  <p>ENG29 2121 · Lab 04 · Flask + ngspice external process · ผลตัวเลขทุกค่ามาจาก ngspice output หรือสมการ Analytical ที่ระบุที่มาไว้ชัดเจน</p>
+</footer>
+
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
