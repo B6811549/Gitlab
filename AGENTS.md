@@ -31,6 +31,7 @@ assignment, not a product. Keep the scope tight.
 $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
 
 cd C:\Users\athan\Documents\transistor-simulator
+.\run.cmd                            # finds Python + ngspice, port 5000
 python -m flask --app app run --port 5000 --host 127.0.0.1
 python -m unittest discover -s tests -v
 python tests/browser_acceptance.py   # requires the server above to be running

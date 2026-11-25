@@ -62,6 +62,16 @@ python -m flask --app app run --port 5000
 
 Open <http://127.0.0.1:5000/>.
 
+If `python` is not on `PATH`, the helper script finds a real interpreter under
+`%LOCALAPPDATA%\Programs\Python` and ngspice under `%LOCALAPPDATA%\ngspice`:
+
+```bat
+run.cmd
+run.cmd 5001
+```
+
+(`run.cmd` skips the Windows Store `python.exe` execution-alias stub.)
+
 Quick sanity check without a browser:
 
 ```powershell
@@ -237,6 +247,7 @@ Other limitations:
 app.py                     Flask routes, validation, comparison rows
 dc_bias.py                 Lab 3 analytical bias models
 spice_engine.py            ngspice discovery, netlists, subprocess runner, parsers
+run.cmd                    Windows launcher (finds Python + ngspice, sets port)
 templates/base.html        Shared header, nav, engine chip, favicon
 templates/index.html       Lab 4 simulator UI
 templates/bias.html        Lab 3 analytical bias UI
