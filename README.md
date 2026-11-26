@@ -214,7 +214,47 @@ checks, writes `docs/validation-results.json` and captures screenshots into
 > Playwright MCP was not available in this environment, so no MCP results are
 > claimed.
 
-Results and screenshots: [`docs/validation.md`](docs/validation.md).
+### Browser acceptance results (B1–B8)
+
+All **31 checks passed** on the latest commit.
+
+| Case | Check | Expected | Observed | Status |
+| --- | --- | --- | --- | --- |
+| B1 | Fixed bias IC | ≈ 4.708 mA | 4.708 mA | PASS |
+| B1 | Emitter bias IC | ≈ 3.314 mA | 3.314 mA | PASS |
+| B1 | Divider bias IC | ≈ 1.230 mA | 1.23 mA | PASS |
+| B2 | Run status | Success | Success | PASS |
+| B2 | VB | ≈ 2.004 V | 2.004 V | PASS |
+| B2 | VCE | ≈ 7.754 V | 7.754 V | PASS |
+| B2 | IC | ≈ 1.324 mA | 1.324 mA | PASS |
+| B2 | Region | Active | Active | PASS |
+| B2 | Engine provenance | ngspice + run id + model | ngspice Run … +2 more ngspice-47 Model QN3904 | PASS |
+| B2 | Netlist visible | Q1 vc vb ve QN3904 | present | PASS |
+| B3 | IC follows analytical (±8 %) | 0.946 mA ± 8 % | 0.919 mA (2.9 % off) | PASS |
+| B3 | VCE follows analytical (±0.2 V) | 8.495 V ± 0.2 V | 8.591 V | PASS |
+| B3 | Result differs from defaults | VCE ≠ 7.754 V | 8.591 V vs 7.754 V | PASS |
+| B4 | Frequency points | > 100 | 301 | PASS |
+| B4 | Gain + phase series | 2 | 2 | PASS |
+| B4 | Gain at 1 kHz | +4.89 dB | +4.89 dB | PASS |
+| B4 | Low corner fL | 1.786 Hz | 1.786 Hz | PASS |
+| B4 | High corner fH | 128.7 MHz | 128.7 MHz | PASS |
+| B5 | Vin peak | 10 mV | 10 mV | PASS |
+| B5 | Vout peak | 17.594 mV | 17.594 mV | PASS |
+| B5 | Phase inversion | กลับเฟส 180° | กลับเฟส 180° | PASS |
+| B5 | Waveform series | 2 | 2 | PASS |
+| B6 | Vout doubles at 20 mV | ≈ 35.188 mV | 35.186 mV | PASS |
+| B6 | Vin follows input | ≈ 20 mV | 19.999 mV | PASS |
+| B7 | Error state shown | Error | Error | PASS |
+| B7 | No successful result | 0 | 0 | PASS |
+| B7 | Message explains RE | range message | RE (kΩ): ต้องอยู่ระหว่าง 0.001 – 100 | PASS |
+| B8 | Desktop 1280 px overflow | 0 px | 0 px | PASS |
+| B8 | Mobile 390 px overflow | 0 px | 0 px | PASS |
+| B8 | Mobile AC overflow | 0 px | 0 px | PASS |
+| ALL | No browser console errors | none | none | PASS |
+
+Results and screenshots: [`docs/validation.md`](docs/validation.md),
+[`docs/validation-results.json`](docs/validation-results.json),
+[`docs/captures/`](docs/captures/).
 
 ## 7. Scope and known limitations
 
