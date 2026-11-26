@@ -274,6 +274,161 @@ def build_comparison(result: dict, analytical: dict | None) -> list[dict]:
     return comparison
 
 
+def human_frequency(value: float | None) -> str:
+    """Short engineering frequency for the validation checklist."""
+
+    if not value:
+        return "—"
+    if value >= 1e6:
+        return f"{value / 1e6:.3g} MHz"
+    if value >= 1e3:
+        return f"{value / 1e3:.3g} kHz"
+    return f"{value:.3g} Hz"
+
+
+def build_checks(
+    result: dict | None,
+    params: spice_engine.CircuitParams | None,
+    comparison: list[dict],
+) -> list[dict]:
+    """Acceptance-style checks derived only from the run that just happened.
+
+    A check is ``pass`` when the measured data satisfies the statement, ``fail``
+    when it does not, and ``info`` when the sweep simply cannot answer it.
+    Nothing here invents a value; every detail string is built from the result.
+    """
+
+    if not result:
+        return []
+
+    checks: list[dict] = [
+        {
+            "label": "ngspice run completed",
+            "detail": f"run {result['run_id']} · {result['elapsed_ms']:.0f} ms · {result['version']}",
+            "status": "pass",
+        }
+    ]
+
+    if result["mode"] == "dc":
+        op = result["op"]
+        vce = op["vce"]
+        checks.append(
+            {
+                "label": "Operating point in active region",
+                "detail": f"VCE = {vce:.3f} V · region = {op['region']}",
+                "status": "pass" if op["region"] == "active" else "fail",
+            }
+        )
+        checks.append(
+            {
+                "label": "VCE below the supply rail",
+                "detail": f"{vce:.3f} V < VCC = {params.vcc:g} V" if params else f"{vce:.3f} V",
+                "status": "pass" if params and vce < params.vcc else "fail",
+            }
+        )
+        ic_row = next((row for row in comparison if row["label"] == "IC"), None)
+        if ic_row and ic_row["percent"] is not None:
+            checks.append(
+                {
+                    "label": "IC near analytical divider model",
+                    "detail": f"{ic_row['percent']:.2f}% difference (limit 10%)",
+                    "status": "pass" if ic_row["percent"] <= 10.0 else "fail",
+                }
+            )
+        checks.append(
+            {
+                "label": "Node voltages parsed from the log",
+                "detail": f"VB {result['node']['vb']:.3f} V · VC {result['node']['vc']:.3f} V",
+                "status": "pass" if vce > 0 else "fail",
+            }
+        )
+
+    elif result["mode"] == "ac":
+        metrics = result["metrics"]
+        points = len(result["freq_hz"])
+        checks.append(
+            {
+                "label": "Frequency sweep returned data",
+                "detail": f"{points} plotted points over {human_frequency(metrics['sweep'][0])} – {human_frequency(metrics['sweep'][1])}",
+                "status": "pass" if points >= 20 else "fail",
+            }
+        )
+        checks.append(
+            {
+                "label": "Mid-band gain above 0 dB",
+                "detail": f"peak {metrics['peak_gain_db']:+.2f} dB at {human_frequency(metrics['peak_freq_hz'])}",
+                "status": "pass" if metrics["peak_gain_db"] > 0 else "fail",
+            }
+        )
+        estimate = result.get("estimate")
+        if estimate and metrics.get("gain_db_at_1k") is not None:
+            delta = abs(metrics["gain_db_at_1k"] - estimate["gain_db"])
+            checks.append(
+                {
+                    "label": "Gain near small-signal estimate",
+                    "detail": f"Δ = {delta:.2f} dB (limit 1.5 dB)",
+                    "status": "pass" if delta <= 1.5 else "fail",
+                }
+            )
+        checks.append(
+            {
+                "label": "Low corner located in sweep",
+                "detail": human_frequency(metrics["f_low_hz"]) + " (−3 dB)",
+                "status": "pass" if metrics["f_low_hz"] else "info",
+            }
+        )
+        checks.append(
+            {
+                "label": "High corner located in sweep",
+                "detail": human_frequency(metrics["f_high_hz"]) + " (−3 dB)",
+                "status": "pass" if metrics["f_high_hz"] else "info",
+            }
+        )
+
+    else:
+        metrics = result["metrics"]
+        expected_vin = params.amp_v * 1e3 if params else None
+        vin_error = (
+            abs(metrics["vin_peak_mv"] - expected_vin) / expected_vin * 100.0
+            if expected_vin
+            else None
+        )
+        checks.append(
+            {
+                "label": "Transient returned a waveform",
+                "detail": f"{metrics['rows']} rows over {metrics['stop_ms']:.3g} ms",
+                "status": "pass" if metrics["rows"] >= 100 else "fail",
+            }
+        )
+        checks.append(
+            {
+                "label": "Source amplitude follows the form",
+                "detail": (
+                    f"{metrics['vin_peak_mv']:.3f} mV vs {expected_vin:.3f} mV ({vin_error:.2f}%)"
+                    if vin_error is not None
+                    else f"{metrics['vin_peak_mv']:.3f} mV"
+                ),
+                "status": "pass" if vin_error is not None and vin_error <= 2.0 else "fail",
+            }
+        )
+        checks.append(
+            {
+                "label": "Common-emitter phase inversion",
+                "detail": "กลับเฟส 180°" if metrics["inverted"] else "ไม่กลับเฟส",
+                "status": "pass" if metrics["inverted"] else "fail",
+            }
+        )
+        checks.append(
+            {
+                "label": "Output amplitude above zero",
+                "detail": f"Vout = {metrics['vout_peak_mv']:.3f} mV peak",
+                "status": "pass" if metrics["vout_peak_mv"] > 0 else "fail",
+            }
+        )
+
+    return checks
+
+
 @app.context_processor
 def inject_engine() -> dict:
     return {
@@ -334,6 +489,8 @@ def index():
         }
 
     analytical_dict = analytical.as_dict() if analytical else None
+    comparison = build_comparison(result, analytical_dict)
+    checks = build_checks(result, params, comparison)
     return render_template(
         "index.html",
         values=values,
@@ -342,7 +499,9 @@ def index():
         result=result,
         failure=failure,
         analytical=analytical_dict,
-        comparison=build_comparison(result, analytical_dict),
+        comparison=comparison,
+        checks=checks,
+        check_failures=sum(1 for check in checks if check["status"] == "fail"),
         params=params,
         chart_data=chart_data,
         status=("error" if errors else ("success" if result else "idle")),

@@ -2,7 +2,8 @@
 
 **Project:** BJT Common-Emitter Amplifier Simulator v1
 **Handout:** `Lab04_BJT_Amplifier_Simulator_2-2569.html`
-**Date:** 25 November 2026
+**Design reference:** Lab 2 final-project handout (`docs/reference/lab02-img1.webp`)
+**Date:** 26 November 2026
 **Machine:** Windows 11, Python 3.12.10, Flask 3.1.3, ngspice 47 (`ngspice_con.exe`)
 
 All results below were produced by the application itself (real `ngspice` runs)
@@ -37,12 +38,29 @@ through the Playwright Python library (Chromium via `channel="chrome"`,
 headless). It exercises the same real UI, reads the rendered DOM values and
 writes the screenshots cited below. This is a local Playwright script, not MCP.
 
-The in-app OpenCode browser was also used during development to inspect the
-pages and console; the repeatable B1–B8 evidence is the Playwright script.
-
 Impeccable was not run; the UI was reviewed from the generated desktop and
 mobile captures, then adjusted (field grouping, mobile breakpoints, KPI
 formatting, favicon, error-state copy) and re-verified.
+
+### Design target from the Lab 2 handout
+
+The final-project UI follows the structure of the Lab 2 handout's **Design
+Target** image (`docs/reference/lab02-img1.webp`), not a pixel copy:
+
+| Target element | Implementation in this app |
+| --- | --- |
+| Dark navy app bar with course/lab badges | `.appbar` with ENG29 2121 and LAB 04 badges, model + ngspice chips |
+| Left workspace rail | `.labs-sidebar` with navigation, analysis-mode radios, source readout, project facts |
+| Central annotated schematic | one CE voltage-divider SVG; Q-point / AC / transient annotations appear only after a real run |
+| Right Circuit Configuration panel | `.config-column` form with grouped fields, units on every input, Run / Reset |
+| Results band with DC / AC / Transient tabs | `.results-card` + `.result-grid` |
+| Test / Validation checklist | `app.build_checks()` derives each item from the run that just happened |
+
+The handout states that its image is a design reference and that layout choices
+are allowed, so the 3-column shell, responsive stacking and Thai labels are
+intentional adaptations rather than an exact reproduction. The idle page is
+captured with **no fabricated values** on the schematic:
+[`captures/design-idle-1280.png`](captures/design-idle-1280.png).
 
 ### Reference values used by the checks
 
@@ -88,7 +106,7 @@ comparison table.
 | VCE | ≈ 7.754 V | 7.754 V | **PASS** |
 | IC | ≈ 1.324 mA | 1.324 mA | **PASS** |
 | Region | Active | Active | **PASS** |
-| Provenance | engine + run id + model | `ngspice Run 02e8c0f0a7 ngspice-47 Model QN3904 42 ms` | **PASS** |
+| Provenance | engine + run id + model | `ngspice Run <id> ngspice-47 Model QN3904 ~0.2 s` (run id/time vary) | **PASS** |
 | Netlist visible | `Q1 vc vb ve QN3904` | present | **PASS** |
 
 The DC comparison table reports SPICE vs analytical deltas, e.g.
@@ -190,6 +208,7 @@ Screenshots:
 | Real ngspice DC / AC / transient | `spice_engine.run_*` | B2, B4, B5 |
 | No fabricated traces or hard-coded success | parsing + `SpiceError` path | B7, code review |
 | Show units and engine provenance | field units, KPI cards, provenance line | B2, B4 |
+| Follow the Lab 2 Design Target layout | `templates/`, `static/style.css` | B2/B4/B8 screenshots, §1 design table |
 | Separate SPICE from analytical | comparison table with delta | B2 |
 | Validate before netlist | `app.parse_spice_form` | B7, unit tests |
 | `subprocess`, argument list, no `shell=True` | `spice_engine._run_netlist` | code + unit tests |

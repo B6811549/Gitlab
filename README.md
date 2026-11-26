@@ -252,7 +252,7 @@ templates/base.html        Shared header, nav, engine chip, favicon
 templates/index.html       Lab 4 simulator UI
 templates/bias.html        Lab 3 analytical bias UI
 static/style.css           Styling and responsive rules
-static/app.js              Tabs, live value strip, SVG chart renderer
+static/app.js              Tabs, live input bindings, SVG chart renderer
 tests/test_lab04.py        Analytical, netlist, validation, ngspice tests
 tests/browser_acceptance.py Playwright B1–B8 acceptance + screenshots
 docs/validation.md         Acceptance report with PASS/FAIL and evidence

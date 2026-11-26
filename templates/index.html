@@ -2,84 +2,571 @@
 {% block title %}Simulator · BJT CE Amplifier · Lab 04{% endblock %}
 
 {% block content %}
-<div class="workspace">
+<div class="lab-shell">
 
-  <aside class="panel params-panel">
-    <div class="panel-head">
-      <p class="kicker">CIRCUIT &amp; PARAMETERS</p>
-      <h1>Common-Emitter<br>Voltage Divider</h1>
-    </div>
+  <!-- ============================== LEFT RAIL ============================== -->
+  <aside class="labs-sidebar">
+    <nav class="side-nav" aria-label="Workspace">
+      <p class="side-label">Workspace</p>
+      <a class="side-link active" href="#simulation" aria-current="page">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.4"/><rect x="11" y="3" width="6" height="6" rx="1.4"/><rect x="3" y="11" width="6" height="6" rx="1.4"/><rect x="11" y="11" width="6" height="6" rx="1.4"/></svg>
+        Simulator
+      </a>
+      <a class="side-link" href="{{ url_for('bias') }}">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16V9M10 16V4M16 16v-5"/><path d="M2.5 16h15"/></svg>
+        DC Bias · Lab 3
+      </a>
+      <a class="side-link" href="#results">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15l4-5 3 2 4-6 3 3"/><path d="M3 17h14"/></svg>
+        Results
+      </a>
+      <a class="side-link" href="#validation">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M6.8 10.2l2.2 2.2 4.2-4.6"/></svg>
+        Validation
+      </a>
+    </nav>
 
-    <figure class="schematic" aria-label="วงจร CE voltage divider ที่ใช้อ้างอิง">
-      <div class="scroll">
-      <svg viewBox="0 0 470 300" role="img" aria-labelledby="ce-title ce-desc">
-        <title id="ce-title">Common-emitter amplifier with voltage-divider bias</title>
-        <desc id="ce-desc">VCC feeds R1 and RC. R1 and R2 share the base node. RC feeds the collector of NPN Q1 and RE connects the emitter to ground. Cin couples the sine source to the base, Cout couples the collector to RL.</desc>
-        <g fill="none" stroke="#3b6377" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M151 28H310 M151 28V64 M151 108V180 M310 28V64 M310 108V145"/>
-          <rect x="144" y="64" width="14" height="44" fill="#fff"/>
-          <rect x="303" y="64" width="14" height="44" fill="#fff"/>
-          <circle cx="278" cy="183" r="41" fill="#fff"/>
-          <path d="M151 180H260 M260 164V202 M260 172L299 145H310 M260 195L300 220H310V236"/>
-          <path d="M282 207L300 220 M292 217L296 208L302 222Z" fill="#3b6377" stroke-width="1.4"/>
-          <rect x="303" y="236" width="14" height="23" fill="#fff"/>
-          <path d="M310 259V278"/>
-          <path d="M151 180V207"/>
-          <rect x="144" y="207" width="14" height="37" fill="#fff"/>
-          <path d="M151 244V278"/>
-          <path d="M43 180H82 M93 180H151 M43 180V207 M43 237V278"/>
-          <path d="M82 165V195 M93 165V195"/>
-          <circle cx="43" cy="222" r="15" fill="#fff"/>
-          <path d="M33 223Q38 216 43 223T53 223" stroke-width="1.6"/>
-          <path d="M310 145H360 M371 145H414V190"/>
-          <path d="M360 130V160 M371 130V160"/>
-          <rect x="407" y="190" width="14" height="51" fill="#fff"/>
-          <path d="M414 241V278"/>
-          <path d="M43 278H414 M222 278V285 M211 285H233 M215 290H229" stroke-width="2"/>
-        </g>
-        <g fill="#254d67" font-family="Tahoma,Arial,sans-serif">
-          <text x="231" y="17" text-anchor="middle" font-size="17" font-weight="700">+VCC</text>
-          <text x="164" y="91" font-size="15">R1</text><text x="323" y="91" font-size="15">RC</text>
-          <text x="164" y="230" font-size="15">R2</text><text x="323" y="253" font-size="15">RE</text>
-          <text x="242" y="246" font-size="15" font-weight="700">Q1</text>
-          <text x="81" y="155" font-size="14" text-anchor="middle">Cin</text>
-          <text x="353" y="119" font-size="14" text-anchor="middle">Cout</text>
-          <text x="426" y="216" font-size="15">RL</text>
-          <text x="414" y="131" font-size="14">Vout</text>
-          <text x="8" y="245" font-size="14">Vin</text>
-          <text x="223" y="270" font-size="13">GND</text>
-        </g>
-        <g fill="#07766e"><circle cx="151" cy="180" r="4"/><circle cx="310" cy="145" r="4"/></g>
-      </svg>
+    <div class="side-block">
+      <p class="side-label">Analysis modes</p>
+      <div class="side-modes" role="radiogroup" aria-label="Analysis mode">
+        {% for value, name, desc in [('dc', 'DC operating point', '.op · bias table + analytical'), ('ac', 'AC response', '.ac · Bode magnitude & phase'), ('tran', 'Transient', '.tran · input / output waveform')] %}
+        <label class="mode-row {{ 'current' if mode == value }}">
+          <input type="radio" name="mode" value="{{ value }}" form="sim-form" data-mode="{{ value }}" {% if mode == value %}checked{% endif %}>
+          <span class="mode-row-text"><b>{{ name }}</b><small>{{ desc }}</small></span>
+        </label>
+        {% endfor %}
       </div>
-      <figcaption>วงจรอ้างอิงเดียวสำหรับ Lab 4 · NPN Q1 · RE ไม่มี bypass capacitor</figcaption>
-    </figure>
-
-    <div class="value-strip" aria-live="polite">
-      <span><i>VCC</i><b data-bind="vcc">12</b> V</span>
-      <span><i>R1</i><b data-bind="r1">100</b> kΩ</span>
-      <span><i>R2</i><b data-bind="r2">22</b> kΩ</span>
-      <span><i>RC</i><b data-bind="rc">2.2</b> kΩ</span>
-      <span><i>RE</i><b data-bind="re">1</b> kΩ</span>
-      <span><i>RL</i><b data-bind="rl">10</b> kΩ</span>
-      <span><i>Cin</i><b data-bind="cin">10</b> µF</span>
-      <span><i>Cout</i><b data-bind="cout">10</b> µF</span>
-      <span class="wide"><i>Source</i><b data-bind="source">10 mV · 1 kHz</b></span>
+      <p class="side-note">โหมดที่เลือกจะถูกส่งไปกับฟอร์ม Circuit configuration</p>
     </div>
 
-    <form method="post" action="{{ url_for('index') }}" class="sim-form" id="sim-form" novalidate>
-      <fieldset class="mode-fieldset">
-        <legend>Analysis mode</legend>
-        <div class="mode-switch" role="tablist" aria-label="Analysis mode">
-          {% for value, name, desc in [('dc', 'DC', '.op'), ('ac', 'AC', '.ac sweep'), ('tran', 'Transient', '.tran')] %}
-          <label class="mode-option">
-            <input type="radio" name="mode" value="{{ value }}" data-mode="{{ value }}" {% if mode == value %}checked{% endif %}>
-            <span class="mode-name">{{ name }}</span>
-            <span class="mode-desc">{{ desc }}</span>
-          </label>
-          {% endfor %}
+    <div class="side-block">
+      <p class="side-label">Signal source <span>Function generator</span></p>
+      <div class="source-readout">
+        <svg class="source-wave" viewBox="0 0 46 24" aria-hidden="true"><path d="M2 12c4-9 8-9 12 0s8 9 12 0 8-9 12 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <div><b data-bind="amp_mv">{{ values.amp_mv }}</b><small>mV peak</small></div>
+        <div><b data-bind="freq_hz">{{ values.freq_hz }}</b><small>sine</small></div>
+      </div>
+    </div>
+
+    <div class="side-block side-project">
+      <p class="side-label">Project</p>
+      <dl>
+        <div><dt>Course</dt><dd>ENG29 2121</dd></div>
+        <div><dt>Model</dt><dd>{{ model_name }}</dd></div>
+        <div><dt>Circuit</dt><dd>Voltage divider</dd></div>
+        <div><dt>Engine</dt><dd>{{ engine.version if engine.available else '—' }}</dd></div>
+      </dl>
+      <p class="side-status {{ 'ok' if result else 'idle' }}">
+        <span class="dot"></span>
+        {% if result %}Run {{ result.run_id }} · {{ result.elapsed_ms|round(0)|int }} ms{% else %}ยังไม่รันในรอบนี้{% endif %}
+      </p>
+    </div>
+  </aside>
+
+  <!-- ================================ MAIN ================================ -->
+  <section class="lab-main" id="simulation" aria-labelledby="sim-title">
+    <div class="lab-heading">
+      <div>
+        <p class="kicker">LAB 04 · COMMON-EMITTER AMPLIFIER</p>
+        <h1 id="sim-title">BJT Common Emitter Amplifier</h1>
+        <p class="lead">Voltage-divider bias · ngspice <code>.op</code> / <code>.ac</code> / <code>.tran</code> · SPICE เทียบกับสมการ Analytical</p>
+      </div>
+      <div class="heading-status">
+        <span class="status-pill {{ status }}" data-status>
+          {% if status == 'success' %}Success{% elif status == 'error' %}Error{% else %}ยังไม่รัน{% endif %}
+        </span>
+      </div>
+    </div>
+
+    <!-- ---------------------------- CIRCUIT ---------------------------- -->
+    <section class="card circuit-card">
+      <div class="card-head">
+        <div class="segmented" role="tablist" aria-label="Circuit view">
+          <button type="button" class="seg-btn active" data-view="schematic" role="tab" aria-selected="true">Circuit schematic</button>
+          <button type="button" class="seg-btn" data-view="guide" role="tab" aria-selected="false">Operation guide</button>
         </div>
-      </fieldset>
+        <span class="card-chip">One reference circuit</span>
+      </div>
+
+      <div class="circuit-view" data-view-panel="schematic">
+        <div class="schematic-layout">
+          <figure class="schematic" aria-label="วงจร CE voltage divider ที่ใช้อ้างอิง">
+            <svg viewBox="0 0 500 330" role="img" aria-labelledby="ce-title ce-desc">
+              <title id="ce-title">Common-emitter amplifier with voltage-divider bias</title>
+              <desc id="ce-desc">VCC feeds R1 and RC. R1 and R2 share the base node. RC feeds the collector of NPN Q1 and RE connects the emitter to ground. Cin couples the sine source to the base, Cout couples the collector to RL.</desc>
+
+              <g fill="none" stroke="#3b6377" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M151 28H310 M151 28V64 M151 108V180 M310 28V64 M310 108V145"/>
+                <rect x="144" y="64" width="14" height="44" fill="#fff"/>
+                <rect x="303" y="64" width="14" height="44" fill="#fff"/>
+                <circle cx="278" cy="183" r="41" fill="#fff"/>
+                <path d="M151 180H260 M260 164V202 M260 172L299 145H310 M260 195L300 220H310V236"/>
+                <path d="M282 207L300 220 M292 217L296 208L302 222Z" fill="#3b6377" stroke-width="1.4"/>
+                <rect x="303" y="236" width="14" height="23" fill="#fff"/>
+                <path d="M310 259V278"/>
+                <path d="M151 180V207"/>
+                <rect x="144" y="207" width="14" height="37" fill="#fff"/>
+                <path d="M151 244V278"/>
+                <path d="M43 180H82 M93 180H151 M43 180V207 M43 237V278"/>
+                <path d="M82 165V195 M93 165V195"/>
+                <circle cx="43" cy="222" r="15" fill="#fff"/>
+                <path d="M33 223Q38 216 43 223T53 223" stroke-width="1.6"/>
+                <path d="M310 145H360 M371 145H414V190"/>
+                <path d="M360 130V160 M371 130V160"/>
+                <rect x="407" y="190" width="14" height="51" fill="#fff"/>
+                <path d="M414 241V278"/>
+                <path d="M43 278H414 M222 278V285 M211 285H233 M215 290H229" stroke-width="2"/>
+              </g>
+
+              <g fill="#254d67" font-family="Tahoma,Arial,sans-serif">
+                <text x="231" y="17" text-anchor="middle" font-size="17" font-weight="700">+VCC</text>
+                <text x="231" y="41" text-anchor="middle" font-size="12.5" class="lbl-input"><tspan data-bind="vcc">{{ values.vcc }} V</tspan></text>
+                <text x="138" y="84" text-anchor="end" font-size="14">R1</text>
+                <text x="138" y="100" text-anchor="end" font-size="12" class="lbl-input"><tspan data-bind="r1">{{ values.r1 }} kΩ</tspan></text>
+                <text x="323" y="84" font-size="14">RC</text>
+                <text x="323" y="100" font-size="12" class="lbl-input"><tspan data-bind="rc">{{ values.rc }} kΩ</tspan></text>
+                <text x="138" y="220" text-anchor="end" font-size="14">R2</text>
+                <text x="138" y="236" text-anchor="end" font-size="12" class="lbl-input"><tspan data-bind="r2">{{ values.r2 }} kΩ</tspan></text>
+                <text x="323" y="247" font-size="14">RE</text>
+                <text x="323" y="263" font-size="12" class="lbl-input"><tspan data-bind="re">{{ values.re }} kΩ</tspan></text>
+                <text x="214" y="246" font-size="14" font-weight="700">Q1</text>
+                <text x="214" y="261" font-size="11.5">NPN · β = {{ model_beta }}</text>
+                <text x="81" y="143" font-size="13" text-anchor="middle">Cin</text>
+                <text x="81" y="157" font-size="11" text-anchor="middle" class="lbl-input"><tspan data-bind="cin">{{ values.cin }} µF</tspan></text>
+                <text x="353" y="108" font-size="13" text-anchor="middle">Cout</text>
+                <text x="353" y="122" font-size="11" text-anchor="middle" class="lbl-input"><tspan data-bind="cout">{{ values.cout }} µF</tspan></text>
+                <text x="426" y="210" font-size="14">RL</text>
+                <text x="426" y="226" font-size="12" class="lbl-input"><tspan data-bind="rl">{{ values.rl }} kΩ</tspan></text>
+                <text x="414" y="131" font-size="13">Vout</text>
+                <text x="8" y="245" font-size="14">Vin</text>
+                <text x="223" y="270" font-size="12">GND</text>
+              </g>
+
+              <g class="pins"><circle cx="151" cy="180" r="4"/><circle cx="310" cy="145" r="4"/></g>
+
+              {% if result and result.mode == 'dc' %}
+              <g class="anno anno-dc">
+                <g class="qcard">
+                  <rect x="8" y="6" width="112" height="74" rx="8"/>
+                  <text x="18" y="24" class="qcard-title">Q-POINT</text>
+                  <text x="18" y="41">IC <tspan class="val">{{ result.op.ic_ma|num(3) }} mA</tspan></text>
+                  <text x="18" y="56">VCE <tspan class="val">{{ result.op.vce|num(3) }} V</tspan></text>
+                  <text x="18" y="71" class="qcard-region">{{ result.op.region|upper }}</text>
+                </g>
+                <path class="leader" d="M310 145h38"/>
+                <text x="352" y="149" class="anno-text">VCE {{ result.op.vce|num(3) }} V</text>
+                <path class="leader" d="M310 58h10"/>
+                <text x="323" y="54" class="anno-text">IC {{ result.op.ic_ma|num(3) }} mA</text>
+                <text x="136" y="174" text-anchor="end" class="anno-text">VB {{ result.node.vb|num(3) }} V</text>
+              </g>
+              {% elif result and result.mode == 'ac' %}
+              <g class="anno anno-ac">
+                <g class="qcard">
+                  <rect x="8" y="6" width="112" height="72" rx="8"/>
+                  <text x="18" y="24" class="qcard-title">AC RESPONSE</text>
+                  <text x="18" y="41">Gain <tspan class="val">{{ result.metrics.gain_db_at_1k|db }}</tspan></text>
+                  <text x="18" y="56">fL <tspan class="val">{{ result.metrics.f_low_hz|freq }}</tspan></text>
+                  <text x="18" y="71">fH <tspan class="val">{{ result.metrics.f_high_hz|freq }}</tspan></text>
+                </g>
+              </g>
+              {% elif result and result.mode == 'tran' %}
+              <g class="anno anno-ac">
+                <g class="qcard">
+                  <rect x="8" y="6" width="112" height="72" rx="8"/>
+                  <text x="18" y="24" class="qcard-title">TRANSIENT</text>
+                  <text x="18" y="41">Vout <tspan class="val">{{ result.metrics.vout_peak_mv|num(3) }} mV</tspan></text>
+                  <text x="18" y="56">Gain <tspan class="val">{{ result.metrics.gain|num(3) }}×</tspan></text>
+                  <text x="18" y="71" class="qcard-region">{{ '180° inverted' if result.metrics.inverted else 'in phase' }}</text>
+                </g>
+              </g>
+              {% endif %}
+            </svg>
+          </figure>
+
+          <div class="measure-rail">
+            {% if result and result.mode == 'dc' %}
+            <div class="rail-group dc">
+              <p>DC bias · SPICE</p>
+              <span>VB <b>{{ result.node.vb|num(3) }} V</b></span>
+              <span>VE <b>{{ result.node.ve|num(3) }} V</b></span>
+              <span>VC <b>{{ result.node.vc|num(3) }} V</b></span>
+              <span>VCE <b>{{ result.op.vce|num(3) }} V</b></span>
+              <span>IC <b>{{ result.op.ic_ma|num(3) }} mA</b></span>
+              <span>IB <b>{{ result.op.ib_ua|num(1) }} µA</b></span>
+            </div>
+            {% elif result and result.mode == 'ac' %}
+            <div class="rail-group ac">
+              <p>AC · SPICE</p>
+              <span>Gain @ 1 kHz <b>{{ result.metrics.gain_db_at_1k|db }}</b></span>
+              <span>Peak gain <b>{{ result.metrics.peak_gain_db|db }}</b></span>
+              <span>f<sub>L</sub> <b>{{ result.metrics.f_low_hz|freq }}</b></span>
+              <span>f<sub>H</sub> <b>{{ result.metrics.f_high_hz|freq }}</b></span>
+              <span>Points <b>{{ result.freq_hz|length }}</b></span>
+            </div>
+            {% elif result and result.mode == 'tran' %}
+            <div class="rail-group ac">
+              <p>Transient · SPICE</p>
+              <span>Vin peak <b>{{ result.metrics.vin_peak_mv|num(3) }} mV</b></span>
+              <span>Vout peak <b>{{ result.metrics.vout_peak_mv|num(3) }} mV</b></span>
+              <span>Gain <b>{{ result.metrics.gain|num(3) }}×</b></span>
+              <span>Phase <b>{{ '180°' if result.metrics.inverted else '0°' }}</b></span>
+              <span>Rows <b>{{ result.metrics.rows }}</b></span>
+            </div>
+            {% else %}
+            <div class="rail-empty">
+              <p>ยังไม่มีค่าบนวงจร</p>
+              <small>กด Run simulation แล้วป้ายค่าที่วัดได้จริงจะปรากฏบนแผนผังและในแผงนี้</small>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="schematic-foot">
+          <p class="legend">
+            <span><i class="swatch input"></i> ค่าอินพุต</span>
+            {% if result and result.mode == 'dc' %}
+            <span><i class="swatch dc"></i> DC bias (SPICE)</span>
+            <span><i class="swatch q"></i> Q-point</span>
+            {% elif result and result.mode == 'ac' %}
+            <span><i class="swatch ac"></i> AC response (SPICE)</span>
+            {% elif result and result.mode == 'tran' %}
+            <span><i class="swatch ac"></i> waveform (SPICE)</span>
+            {% endif %}
+          </p>
+          <p class="muted">NPN Q1 · RE ไม่มี bypass capacitor · ค่าอินพุตอัปเดตตามฟอร์ม</p>
+        </div>
+      </div>
+
+      <div class="guide" data-view-panel="guide" hidden>
+        <div class="guide-grid">
+          <div>
+            <p class="guide-step">01 · ตั้งค่า</p>
+            <h3>กรอกวงจรและเลือกโหมด</h3>
+            <p>แก้ค่าในแผง <strong>Circuit configuration</strong> ด้านขวา แล้วเลือก DC <code>.op</code>, AC <code>.ac</code> หรือ Transient <code>.tran</code></p>
+          </div>
+          <div>
+            <p class="guide-step">02 · รันจริง</p>
+            <h3>ngspice ประมวลผลภายนอก</h3>
+            <p>ทุกครั้งที่รัน Flask จะสร้าง netlist ใหม่ในโฟลเดอร์ชั่วคราว เรียก <code>ngspice_con.exe</code> แล้วอ่านเฉพาะข้อมูลที่ solver เขียนออกมาจริง</p>
+          </div>
+          <div>
+            <p class="guide-step">03 · ตรวจผล</p>
+            <h3>เทียบ SPICE กับ Analytical</h3>
+            <p>ผล DC แสดงคู่กับสมการ divider ใน <code>dc_bias.py</code> โดยแยกคอลัมน์ชัดเจน พร้อมรายการตรวจในแผง Validation</p>
+          </div>
+        </div>
+        <div class="guide-note">
+          <strong>ขอบเขตของ Lab 04</strong>
+          <p>วงจรอ้างอิงเดียว (CE voltage divider) · DC / AC / Transient จาก ngspice · ไม่มี circuit editor, FET หรือ solver ที่เขียนเอง · ค่าที่แสดงทุกค่ามี provenance กำกับ</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------------------- RESULTS ---------------------------- -->
+    <section class="card results-card" id="results">
+      <div class="card-head results-head">
+        <div class="segmented tabs" role="tablist" aria-label="Analysis results">
+          <button type="button" class="seg-btn {{ 'active' if mode == 'dc' }}" data-tab="dc" aria-selected="{{ 'true' if mode == 'dc' else 'false' }}">DC bias</button>
+          <button type="button" class="seg-btn {{ 'active' if mode == 'ac' }}" data-tab="ac" aria-selected="{{ 'true' if mode == 'ac' else 'false' }}">AC response</button>
+          <button type="button" class="seg-btn {{ 'active' if mode == 'tran' }}" data-tab="tran" aria-selected="{{ 'true' if mode == 'tran' else 'false' }}">Transient</button>
+        </div>
+        {% if result %}
+        <span class="run-tag"><span class="dot"></span>{{ result.version }} · {{ result.elapsed_ms|round(0)|int }} ms</span>
+        {% endif %}
+      </div>
+
+      {% if result %}
+      <div class="provenance-line">
+        <span class="tag engine">ngspice</span>
+        <span>Run <code>{{ result.run_id }}</code></span>
+        <span>{{ result.version }}</span>
+        <span>Model <code>{{ result.model }}</code></span>
+        <span>{{ result.elapsed_ms|round(0)|int }} ms</span>
+        <span class="tag real">ข้อมูลจาก solver จริง</span>
+      </div>
+      {% endif %}
+
+      {% if errors %}
+      <div class="alert error" role="alert">
+        <strong>ไม่สามารถจำลองได้</strong>
+        <ul>
+          {% for message in errors %}<li>{{ message }}</li>{% endfor %}
+        </ul>
+        {% if failure and failure.log %}
+        <details>
+          <summary>ngspice log (stage: {{ failure.stage }})</summary>
+          <pre><code>{{ failure.log }}</code></pre>
+        </details>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      {% if not engine.available %}
+      <div class="alert warn">
+        <strong>ยังไม่พบ ngspice ในเครื่องนี้</strong>
+        ติดตั้ง ngspice แล้วเพิ่มโฟลเดอร์ <code>bin</code> ลง PATH หรือตั้ง environment variable
+        <code>NGSPICE_BIN</code> ให้ชี้ไปที่ <code>ngspice_con.exe</code> ก่อนกด Run
+      </div>
+      {% endif %}
+
+      <div class="result-grid">
+        <div class="result-main">
+          <!-- DC panel -->
+          <div class="tab-panel" data-panel="dc" {% if mode != 'dc' %}hidden{% endif %}>
+            {% if result and result.mode == 'dc' %}
+              <div class="kpi-row">
+                <div class="kpi"><span>VCE</span><b>{{ result.op.vce|num(3) }} <small>V</small></b><i>collector–emitter</i></div>
+                <div class="kpi"><span>IC</span><b>{{ result.op.ic_ma|num(3) }} <small>mA</small></b><i>collector current</i></div>
+                <div class="kpi"><span>VB</span><b>{{ result.node.vb|num(3) }} <small>V</small></b><i>base voltage</i></div>
+                <div class="kpi"><span>Region</span><b class="region">{{ result.op.region }}</b><i>จาก VCE และ IC</i></div>
+              </div>
+
+              {% if result.op.region != 'active' %}
+              <div class="alert warn">
+                <strong>Operating point ไม่อยู่ใน active region</strong>
+                ค่า VCE = {{ result.op.vce|num(3) }} V · ตรวจค่า bias ก่อนใช้เป็น amplifier
+              </div>
+              {% endif %}
+
+              <div class="panel-section">
+                <div class="section-head">
+                  <h3>DC operating point</h3>
+                  <span>SPICE เทียบ Analytical</span>
+                </div>
+                <div class="table-wrap">
+                  <table class="data-table">
+                    <thead>
+                      <tr><th>Operating point</th><th>SPICE · ngspice</th><th>Analytical · dc_bias.py</th><th>Δ</th></tr>
+                    </thead>
+                    <tbody>
+                      {% if comparison %}
+                        {% for row in comparison %}
+                        <tr>
+                          <td>{{ row.label }} <span class="muted">{{ row.note }}</span></td>
+                          <td class="num">{{ row.spice|num(3) }} {{ row.unit }}</td>
+                          <td class="num">{{ row.analytical|num(3) }} {{ row.unit }}</td>
+                          <td class="num delta">{{ row.delta|num(4) }} {{ row.unit }}{% if row.percent is not none %} <span class="muted">({{ row.percent|num(2) }}%)</span>{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                      {% else %}
+                        <tr><td>VB</td><td class="num">{{ result.node.vb|num(3) }} V</td><td colspan="2" class="muted">ไม่มีค่าอ้างอิง</td></tr>
+                      {% endif %}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="split">
+                <div class="mini-table">
+                  <h3>Additional SPICE values</h3>
+                  <dl>
+                    <div><dt>IB</dt><dd>{{ result.op.ib_ua|num(3) }} µA</dd></div>
+                    <div><dt>IE</dt><dd>{{ result.op.ie_ma|num(3) }} mA</dd></div>
+                    <div><dt>VBE</dt><dd>{{ result.op.vbe|num(3) }} V</dd></div>
+                    <div><dt>Supply current</dt><dd>{{ result.op.isupply_ma|num(3) }} mA</dd></div>
+                    <div><dt>Q1 dissipation</dt><dd>{{ result.op.pdiss_mw|num(3) }} mW</dd></div>
+                  </dl>
+                </div>
+                <div class="note-card">
+                  <h3>ทำไมตัวเลขสองคอลัมน์ไม่เท่ากัน</h3>
+                  <p>คอลัมน์ SPICE มาจาก <code>QN3904</code> Gummel–Poon model (BF = {{ model_beta }}) พร้อม effect ของ junction และ Early voltage ส่วน Analytical ใช้สมการประมาณ β คงที่ {{ model_beta }} และ VBE = 0.7 V จึงใช้ตรวจแนวโน้ม ไม่ใช่แทน solver</p>
+                </div>
+              </div>
+            {% else %}
+              <div class="empty-state">
+                <p class="empty-title">{{ 'ยังไม่มีผล DC operating point' if not errors else 'ยังไม่ได้จำลอง' }}</p>
+                <p>{{ 'แก้ไขค่าที่แจ้งเตือนด้านบน แล้วกด Run simulation อีกครั้ง' if errors else 'เลือกโหมด DC แล้วกด Run simulation — ระบบจะเรียก ngspice .op และเทียบค่ากับสมการ Analytical ให้ทันที' }}</p>
+                {% if not errors %}
+                <ol class="empty-steps">
+                  <li><span>1</span> ตั้งค่าใน Circuit configuration</li>
+                  <li><span>2</span> กด Run simulation</li>
+                  <li><span>3</span> อ่านผลและรายการตรวจทางขวา</li>
+                </ol>
+                {% endif %}
+              </div>
+            {% endif %}
+          </div>
+
+          <!-- AC panel -->
+          <div class="tab-panel" data-panel="ac" {% if mode != 'ac' %}hidden{% endif %}>
+            {% if result and result.mode == 'ac' %}
+              <div class="kpi-row">
+                <div class="kpi"><span>Gain @ 1 kHz</span><b>{{ result.metrics.gain_db_at_1k|db }}</b><i>{{ result.metrics.gain_v_at_1k|num(3) }} × magnitude</i></div>
+                <div class="kpi"><span>Peak gain</span><b>{{ result.metrics.peak_gain_db|db }}</b><i>ที่ {{ result.metrics.peak_freq_hz|freq }}</i></div>
+                <div class="kpi"><span>f<sub>L</sub> (−3 dB)</span><b>{{ result.metrics.f_low_hz|freq }}</b><i>{{ 'low corner' if result.metrics.f_low_hz else 'not determined in sweep range' }}</i></div>
+                <div class="kpi"><span>f<sub>H</sub> (−3 dB)</span><b>{{ result.metrics.f_high_hz|freq }}</b><i>{{ 'high corner' if result.metrics.f_high_hz else 'not determined in sweep range' }}</i></div>
+              </div>
+
+              <div class="panel-section">
+                <div class="section-head">
+                  <h3>Bode response</h3>
+                  <span>|Vout / Vin| · dB และ ∠ degrees</span>
+                </div>
+                <div class="chart-card">
+                  <div class="chart-head"><h3>Magnitude response</h3><span>dB</span></div>
+                  <div class="chart" id="chart-ac-mag" data-chart="ac-mag"></div>
+                </div>
+                <div class="chart-card">
+                  <div class="chart-head"><h3>Phase response</h3><span>degrees</span></div>
+                  <div class="chart" id="chart-ac-phase" data-chart="ac-phase"></div>
+                </div>
+              </div>
+
+              <div class="split">
+                <div class="note-card">
+                  <h3>Reference ของ Gain</h3>
+                  <p>Gain วัดจาก <code>V(vin)</code> ด้านหลังแหล่งสัญญาณ ถึง <code>V(vout)</code> คร่อม RL โดย <code>Vin</code> เป็น node ต้นทาง ไม่ใช่ node base จึงรวมผลของ Cin ไว้ในคำตอบ</p>
+                  <p class="muted">Sweep {{ result.metrics.sweep[0]|freq }} – {{ result.metrics.sweep[1]|freq }}, 30 points/decade</p>
+                </div>
+                {% if result.estimate %}
+                <div class="mini-table">
+                  <h3>Small-signal estimate</h3>
+                  <dl>
+                    <div><dt>IC (จาก .op)</dt><dd>{{ result.estimate.ic_ma|num(3) }} mA</dd></div>
+                    <div><dt>re = VT / IC</dt><dd>{{ result.estimate.re_ohm|num(3) }} Ω</dd></div>
+                    <div><dt>|Av| ≈ (RC‖RL)/(re+RE)</dt><dd>{{ result.estimate.gain_v|num(3) }} × ({{ result.estimate.gain_db|num(2) }} dB)</dd></div>
+                  </dl>
+                  <p class="muted">ประมาณการจาก DC operating point ไม่ใช่ผล .ac</p>
+                </div>
+                {% endif %}
+              </div>
+            {% else %}
+              <div class="empty-state">
+                <p class="empty-title">{{ 'ยังไม่มีผล AC' if not errors else 'ยังไม่ได้จำลอง' }}</p>
+                <p>{{ 'แก้ไขค่าที่แจ้งเตือนด้านบน แล้วกด Run simulation อีกครั้ง' if errors else 'เลือกโหมด AC แล้วกด Run simulation — ระบบจะ sweep ความถี่ด้วย ngspice .ac และวาดกราฟจากข้อมูลจริง' }}</p>
+                {% if not errors %}
+                <ol class="empty-steps">
+                  <li><span>1</span> ตั้งค่า AC start / stop ใน Analysis settings</li>
+                  <li><span>2</span> กด Run simulation</li>
+                  <li><span>3</span> อ่าน magnitude, phase และ f<sub>L</sub>/f<sub>H</sub></li>
+                </ol>
+                {% endif %}
+              </div>
+            {% endif %}
+          </div>
+
+          <!-- Transient panel -->
+          <div class="tab-panel" data-panel="tran" {% if mode != 'tran' %}hidden{% endif %}>
+            {% if result and result.mode == 'tran' %}
+              <div class="kpi-row">
+                <div class="kpi"><span>Vin peak</span><b>{{ result.metrics.vin_peak_mv|num(3) }} <small>mV</small></b><i>{{ result.metrics.freq_hz|freq }} sine</i></div>
+                <div class="kpi"><span>Vout peak</span><b>{{ result.metrics.vout_peak_mv|num(3) }} <small>mV</small></b><i>คร่อม RL</i></div>
+                <div class="kpi"><span>Gain</span><b>{{ result.metrics.gain|num(3) }} ×</b><i>peak / peak</i></div>
+                <div class="kpi"><span>Phase</span><b class="region">{{ 'กลับเฟส 180°' if result.metrics.inverted else 'เฟสเดียวกัน' }}</b><i>จาก covariance ของ waveform</i></div>
+              </div>
+
+              <div class="panel-section">
+                <div class="section-head">
+                  <h3>Input / output waveforms</h3>
+                  <span>mV · ms</span>
+                </div>
+                <div class="chart-card">
+                  <div class="chart" id="chart-tran" data-chart="tran"></div>
+                </div>
+              </div>
+
+              <div class="split">
+                <div class="mini-table">
+                  <h3>Transient measurements</h3>
+                  <dl>
+                    <div><dt>Simulated span</dt><dd>{{ result.metrics.stop_ms|num(3) }} ms</dd></div>
+                    <div><dt>Time rows</dt><dd>{{ result.metrics.rows }}</dd></div>
+                    <div><dt>Vin mean</dt><dd>{{ result.metrics.vin_mean_mv|num(3) }} mV</dd></div>
+                    <div><dt>Vout mean</dt><dd>{{ (result.metrics.vout_mean_v * 1000)|num(3) }} mV</dd></div>
+                  </dl>
+                </div>
+                <div class="note-card">
+                  <h3>อ่าน waveform อย่างไร</h3>
+                  <p>Amplitude วัดจากช่วงท้ายของการจำลอง (ตัด startup ออก 40%) แหล่งจ่ายเป็น <code>SIN(0 {{ params.amp_v }} {{ params.freq_hz }})</code> · Vout อยู่หลัง Cout จึงมีค่าเฉลี่ย ≈ 0 V และกราฟแสดงเฉพาะ AC component เพื่อเทียบกับ Vin ได้ชัด</p>
+                  <p class="muted">กราฟนี้เป็น .tran ไม่ใช่ .ac — แกนนอนคือเวลา ไม่ใช่ความถี่</p>
+                </div>
+              </div>
+            {% else %}
+              <div class="empty-state">
+                <p class="empty-title">{{ 'ยังไม่มีผล Transient' if not errors else 'ยังไม่ได้จำลอง' }}</p>
+                <p>{{ 'แก้ไขค่าที่แจ้งเตือนด้านบน แล้วกด Run simulation อีกครั้ง' if errors else 'เลือกโหมด Transient แล้วกด Run simulation — ระบบจะจำลอง .tran ที่ amplitude และ frequency ที่กรอก' }}</p>
+                {% if not errors %}
+                <ol class="empty-steps">
+                  <li><span>1</span> ตั้งค่า amplitude / frequency</li>
+                  <li><span>2</span> กด Run simulation</li>
+                  <li><span>3</span> ดู Vin เทียบ Vout (AC component)</li>
+                </ol>
+                {% endif %}
+              </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- validation rail -->
+        <aside class="check-panel" id="validation">
+          <div class="check-head">
+            <h2>Test / Validation</h2>
+            {% if checks %}
+              {% if check_failures %}
+              <span class="check-badge fail">{{ check_failures }} issue{{ 's' if check_failures > 1 else '' }}</span>
+              {% else %}
+              <span class="check-badge pass">All checks passed</span>
+              {% endif %}
+            {% else %}
+              <span class="check-badge idle">รอผล</span>
+            {% endif %}
+          </div>
+
+          {% if checks %}
+          <ul class="check-list">
+            {% for c in checks %}
+            <li class="{{ c.status }}">
+              <span class="check-icon" aria-hidden="true">{% if c.status == 'pass' %}✓{% elif c.status == 'fail' %}!{% else %}i{% endif %}</span>
+              <span><b>{{ c.label }}</b><small>{{ c.detail }}</small></span>
+            </li>
+            {% endfor %}
+          </ul>
+          {% if check_failures %}
+          <div class="check-banner fail">มี {{ check_failures }} รายการที่ควรตรวจสอบ — ดูรายละเอียดด้านบน</div>
+          {% else %}
+          <div class="check-banner pass">ทุกการตรวจจากข้อมูลรันนี้ผ่าน</div>
+          {% endif %}
+          {% else %}
+          <p class="check-idle">เมื่อกด Run simulation รายการตรวจจะถูกคำนวณจากผลจริงของ ngspice</p>
+          <ul class="check-list pending">
+            <li><span class="check-icon">✓</span><span><b>ngspice run completed</b><small>engine + run id</small></span></li>
+            <li><span class="check-icon">✓</span><span><b>Operating point / sweep data</b><small>ตามโหมดที่รัน</small></span></li>
+            <li><span class="check-icon">✓</span><span><b>เทียบ analytical / estimate</b><small>เฉพาะเมื่อมีข้อมูลพอ</small></span></li>
+            <li><span class="check-icon">✓</span><span><b>ช่วงการทำงานและเฟส</b><small>active region / 180°</small></span></li>
+          </ul>
+          {% endif %}
+          <p class="check-note">ไม่ได้ใช้ค่าคงที่ — ทุกข้อคำนวณจากผลรันล่าสุด</p>
+        </aside>
+      </div>
+
+      {% if result %}
+      <div class="provenance-blocks">
+        <details>
+          <summary>Netlist ที่ส่งให้ ngspice · run {{ result.run_id }}</summary>
+          <pre><code>{{ result.netlist }}</code></pre>
+        </details>
+        <details>
+          <summary>ngspice log (ตัดทอน)</summary>
+          <pre><code>{{ result.log }}</code></pre>
+        </details>
+      </div>
+      {% endif %}
+    </section>
+  </section>
+
+  <!-- ============================== CONFIG ============================== -->
+  <aside class="config-column">
+    <form method="post" action="{{ url_for('index') }}" class="card config-card sim-form" id="sim-form" novalidate>
+      <div class="card-head">
+        <h2>Circuit configuration</h2>
+        <span class="card-chip teal">Voltage divider</span>
+      </div>
+
+      <div class="config-readonly">
+        <div><span>Bias type</span><b>Voltage Divider Bias</b></div>
+        <div><span>β (hFE)</span><b>{{ model_beta }}</b></div>
+        <div><span>Selected mode</span><b data-mode-label>{{ 'TRANSIENT' if mode == 'tran' else mode|upper }}</b></div>
+      </div>
 
       {% for group_key, group_title in field_groups %}
         {% if group_key == 'analysis' %}
@@ -87,10 +574,12 @@
           <summary>{{ group_title }} <span class="muted">AC sweep · transient stop</span></summary>
           <div class="field-grid">
             {% for f in fields if f.group == group_key %}
-            <label class="field">
-              <span class="field-label">{{ f.label }} <span class="unit">{{ f.unit }}</span></span>
-              <input type="number" name="{{ f.key }}" value="{{ values[f.key] }}" min="{{ f.min }}" max="{{ f.max }}" step="any" inputmode="decimal" data-live="{{ f.key }}">
-              <span class="field-hint">{{ f.hint }}</span>
+            <label class="field" title="{{ f.hint }}">
+              <span class="field-label">{{ f.label }}</span>
+              <span class="input-wrap">
+                <input type="number" name="{{ f.key }}" value="{{ values[f.key] }}" min="{{ f.min }}" max="{{ f.max }}" step="any" inputmode="decimal" data-live="{{ f.key }}" aria-label="{{ f.label }} ({{ f.unit }}) — {{ f.hint }}">
+                <span class="unit-chip">{{ f.unit }}</span>
+              </span>
             </label>
             {% endfor %}
           </div>
@@ -100,10 +589,12 @@
           <legend>{{ group_title }}</legend>
           <div class="field-grid">
             {% for f in fields if f.group == group_key %}
-            <label class="field">
-              <span class="field-label">{{ f.label }} <span class="unit">{{ f.unit }}</span></span>
-              <input type="number" name="{{ f.key }}" value="{{ values[f.key] }}" min="{{ f.min }}" max="{{ f.max }}" step="any" inputmode="decimal" data-live="{{ f.key }}">
-              <span class="field-hint">{{ f.hint }}</span>
+            <label class="field" title="{{ f.hint }}">
+              <span class="field-label">{{ f.label }}</span>
+              <span class="input-wrap">
+                <input type="number" name="{{ f.key }}" value="{{ values[f.key] }}" min="{{ f.min }}" max="{{ f.max }}" step="any" inputmode="decimal" data-live="{{ f.key }}" aria-label="{{ f.label }} ({{ f.unit }}) — {{ f.hint }}">
+                <span class="unit-chip">{{ f.unit }}</span>
+              </span>
             </label>
             {% endfor %}
           </div>
@@ -111,236 +602,27 @@
         {% endif %}
       {% endfor %}
 
-      <button type="submit" class="run-button">
-        <span class="run-icon" aria-hidden="true">▶</span> Run simulation
-      </button>
+      <div class="config-actions">
+        <button type="submit" class="run-button">
+          <span class="run-icon" aria-hidden="true">▶</span> Run simulation
+        </button>
+        <a class="btn ghost" href="{{ url_for('index') }}">Reset</a>
+      </div>
       <p class="form-note">ทุกครั้งที่รัน ระบบจะสร้าง netlist ใหม่และเรียก ngspice ตามค่าที่กรอก</p>
     </form>
+
+    <div class="card model-card">
+      <div class="card-head"><h2>Model &amp; provenance</h2></div>
+      <p class="model-name">{{ model_name }} <span class="tag">BJT</span></p>
+      <p class="muted">{{ model_note }}</p>
+      <dl class="model-facts">
+        <div><dt>BF</dt><dd>{{ model_beta }}</dd></div>
+        <div><dt>VBE ref</dt><dd>0.7 V</dd></div>
+        <div><dt>Engine</dt><dd>{{ engine.version if engine.available else 'not found' }}</dd></div>
+      </dl>
+      <p class="model-foot">SPICE output กับ Analytical reference แยกกันเสมอ</p>
+    </div>
   </aside>
-
-  <section class="panel results-panel" id="results">
-    <div class="panel-head result-head">
-      <div>
-        <p class="kicker">SIMULATION OUTPUT</p>
-        <h2>ผลการจำลอง</h2>
-      </div>
-      <span class="status-pill {{ status }}" data-status>
-        {% if status == 'success' %}Success{% elif status == 'error' %}Error{% else %}ยังไม่รัน{% endif %}
-      </span>
-    </div>
-
-    {% if result %}
-    <div class="provenance-line">
-      <span class="tag engine">ngspice</span>
-      <span>Run <code>{{ result.run_id }}</code></span>
-      <span>{{ result.version }}</span>
-      <span>Model <code>{{ result.model }}</code></span>
-      <span>{{ result.elapsed_ms|round(0)|int }} ms</span>
-      <span class="tag real">ข้อมูลจาก solver จริง</span>
-    </div>
-    {% endif %}
-
-    {% if errors %}
-    <div class="alert error" role="alert">
-      <strong>ไม่สามารถจำลองได้</strong>
-      <ul>
-        {% for message in errors %}<li>{{ message }}</li>{% endfor %}
-      </ul>
-      {% if failure and failure.log %}
-      <details>
-        <summary>ngspice log (stage: {{ failure.stage }})</summary>
-        <pre><code>{{ failure.log }}</code></pre>
-      </details>
-      {% endif %}
-    </div>
-    {% endif %}
-
-    {% if not engine.available %}
-    <div class="alert warn">
-      <strong>ยังไม่พบ ngspice ในเครื่องนี้</strong>
-      ติดตั้ง ngspice แล้วเพิ่มโฟลเดอร์ <code>bin</code> ลง PATH หรือตั้ง environment variable
-      <code>NGSPICE_BIN</code> ให้ชี้ไปที่ <code>ngspice_con.exe</code> ก่อนกด Run
-    </div>
-    {% endif %}
-
-    <div class="tabs" role="tablist" aria-label="Analysis results">
-      <button type="button" role="tab" data-tab="dc" {% if mode == 'dc' %}aria-selected="true" class="active"{% else %}aria-selected="false"{% endif %}>DC · .op</button>
-      <button type="button" role="tab" data-tab="ac" {% if mode == 'ac' %}aria-selected="true" class="active"{% else %}aria-selected="false"{% endif %}>AC · Bode</button>
-      <button type="button" role="tab" data-tab="tran" {% if mode == 'tran' %}aria-selected="true" class="active"{% else %}aria-selected="false"{% endif %}>Transient</button>
-    </div>
-
-    <!-- DC panel -->
-    <div class="tab-panel" data-panel="dc" {% if mode != 'dc' %}hidden{% endif %}>
-      {% if result and result.mode == 'dc' %}
-        <div class="kpi-row">
-          <div class="kpi"><span>VCE</span><b>{{ result.op.vce|num(3) }} <small>V</small></b><i>collector–emitter</i></div>
-          <div class="kpi"><span>IC</span><b>{{ result.op.ic_ma|num(3) }} <small>mA</small></b><i>collector current</i></div>
-          <div class="kpi"><span>VB</span><b>{{ result.node.vb|num(3) }} <small>V</small></b><i>base voltage</i></div>
-          <div class="kpi"><span>Region</span><b class="region">{{ result.op.region }}</b><i>จาก VCE และ IC</i></div>
-        </div>
-
-        {% if result.op.region != 'active' %}
-        <div class="alert warn">
-          <strong>Operating point ไม่อยู่ใน active region</strong>
-          ค่า VCE = {{ result.op.vce|num(3) }} V · ตรวจค่า bias ก่อนใช้เป็น amplifier
-        </div>
-        {% endif %}
-
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr><th>Operating point</th><th>SPICE · ngspice</th><th>Analytical · dc_bias.py</th><th>Δ</th></tr>
-            </thead>
-            <tbody>
-              {% if comparison %}
-                {% for row in comparison %}
-                <tr>
-                  <td>{{ row.label }} <span class="muted">{{ row.note }}</span></td>
-                  <td class="num">{{ row.spice|num(3) }} {{ row.unit }}</td>
-                  <td class="num">{{ row.analytical|num(3) }} {{ row.unit }}</td>
-                  <td class="num delta">{{ row.delta|num(4) }} {{ row.unit }}{% if row.percent is not none %} <span class="muted">({{ row.percent|num(2) }}%)</span>{% endif %}</td>
-                </tr>
-                {% endfor %}
-              {% else %}
-                <tr><td>VB</td><td class="num">{{ result.node.vb|num(3) }} V</td><td colspan="2" class="muted">ไม่มีค่าอ้างอิง</td></tr>
-              {% endif %}
-            </tbody>
-          </table>
-        </div>
-
-        <div class="split">
-          <div class="mini-table">
-            <h3>Additional SPICE values</h3>
-            <dl>
-              <dt>IB</dt><dd>{{ result.op.ib_ua|num(3) }} µA</dd>
-              <dt>IE</dt><dd>{{ result.op.ie_ma|num(3) }} mA</dd>
-              <dt>VBE</dt><dd>{{ result.op.vbe|num(3) }} V</dd>
-              <dt>Supply current</dt><dd>{{ result.op.isupply_ma|num(3) }} mA</dd>
-              <dt>Q1 dissipation</dt><dd>{{ result.op.pdiss_mw|num(3) }} mW</dd>
-            </dl>
-          </div>
-          <div class="note-card">
-            <h3>ทำไมตัวเลขสองคอลัมน์ไม่เท่ากัน</h3>
-            <p>คอลัมน์ SPICE มาจาก <code>QN3904</code> Gummel–Poon model (BF = {{ model_beta }}) พร้อม effect ของ junction และ Early voltage ส่วน Analytical ใช้สมการประมาณ β คงที่ {{ model_beta }} และ VBE = 0.7 V จึงใช้ตรวจแนวโน้ม ไม่ใช่แทน solver</p>
-          </div>
-        </div>
-      {% else %}
-        <div class="empty-state">
-          <p class="empty-title">{{ 'ยังไม่มีผล DC operating point' if not errors else 'ยังไม่ได้จำลอง' }}</p>
-          <p>{{ 'แก้ไขค่าที่แจ้งเตือนด้านบน แล้วกด Run simulation อีกครั้ง' if errors else 'เลือกโหมด DC แล้วกด Run simulation — ระบบจะเรียก ngspice .op บนวงจรนี้' }}</p>
-        </div>
-      {% endif %}
-    </div>
-
-    <!-- AC panel -->
-    <div class="tab-panel" data-panel="ac" {% if mode != 'ac' %}hidden{% endif %}>
-      {% if result and result.mode == 'ac' %}
-        <div class="kpi-row">
-          <div class="kpi"><span>Gain @ 1 kHz</span><b>{{ result.metrics.gain_db_at_1k|db }}</b><i>{{ result.metrics.gain_v_at_1k|num(3) }} × magnitude</i></div>
-          <div class="kpi"><span>Peak gain</span><b>{{ result.metrics.peak_gain_db|db }}</b><i>ที่ {{ result.metrics.peak_freq_hz|freq }}</i></div>
-          <div class="kpi"><span>f<sub>L</sub> (−3 dB)</span><b>{{ result.metrics.f_low_hz|freq }}</b><i>{{ 'low corner' if result.metrics.f_low_hz else 'not determined in sweep range' }}</i></div>
-          <div class="kpi"><span>f<sub>H</sub> (−3 dB)</span><b>{{ result.metrics.f_high_hz|freq }}</b><i>{{ 'high corner' if result.metrics.f_high_hz else 'not determined in sweep range' }}</i></div>
-        </div>
-
-        <div class="chart-card">
-          <div class="chart-head"><h3>Magnitude response</h3><span>|Vout / Vin| · dB</span></div>
-          <div class="chart" id="chart-ac-mag" data-chart="ac-mag"></div>
-        </div>
-        <div class="chart-card">
-          <div class="chart-head"><h3>Phase response</h3><span>∠(Vout / Vin) · degrees</span></div>
-          <div class="chart" id="chart-ac-phase" data-chart="ac-phase"></div>
-        </div>
-
-        <div class="split">
-          <div class="note-card">
-            <h3>Reference ของ Gain</h3>
-            <p>Gain วัดจาก <code>V(vin)</code> ด้านหลังแหล่งสัญญาณ ถึง <code>V(vout)</code> คร่อม RL โดย <code>Vin</code> เป็น node ต้นทาง ไม่ใช่ node base จึงรวมผลของ Cin ไว้ในคำตอบ</p>
-            <p class="muted">Sweep {{ result.metrics.sweep[0]|freq }} – {{ result.metrics.sweep[1]|freq }}, 30 points/decade</p>
-          </div>
-          {% if result.estimate %}
-          <div class="mini-table">
-            <h3>Small-signal estimate</h3>
-            <dl>
-              <dt>IC (จาก .op)</dt><dd>{{ result.estimate.ic_ma|num(3) }} mA</dd>
-              <dt>re = VT / IC</dt><dd>{{ result.estimate.re_ohm|num(3) }} Ω</dd>
-              <dt>|Av| ≈ (RC‖RL)/(re+RE)</dt><dd>{{ result.estimate.gain_v|num(3) }} × ({{ result.estimate.gain_db|num(2) }} dB)</dd>
-            </dl>
-            <p class="muted">ประมาณการจาก DC operating point ไม่ใช่ผล .ac</p>
-          </div>
-          {% endif %}
-        </div>
-      {% else %}
-        <div class="empty-state">
-          <p class="empty-title">{{ 'ยังไม่มีผล AC' if not errors else 'ยังไม่ได้จำลอง' }}</p>
-          <p>{{ 'แก้ไขค่าที่แจ้งเตือนด้านบน แล้วกด Run simulation อีกครั้ง' if errors else 'เลือกโหมด AC แล้วกด Run simulation — ระบบจะ sweep ความถี่ด้วย ngspice .ac และวาดกราฟจากข้อมูลจริง' }}</p>
-        </div>
-      {% endif %}
-    </div>
-
-    <!-- Transient panel -->
-    <div class="tab-panel" data-panel="tran" {% if mode != 'tran' %}hidden{% endif %}>
-      {% if result and result.mode == 'tran' %}
-        <div class="kpi-row">
-          <div class="kpi"><span>Vin peak</span><b>{{ result.metrics.vin_peak_mv|num(3) }} <small>mV</small></b><i>{{ result.metrics.freq_hz|freq }} sine</i></div>
-          <div class="kpi"><span>Vout peak</span><b>{{ result.metrics.vout_peak_mv|num(3) }} <small>mV</small></b><i>คร่อม RL</i></div>
-          <div class="kpi"><span>Gain</span><b>{{ result.metrics.gain|num(3) }} ×</b><i>peak / peak</i></div>
-          <div class="kpi"><span>Phase</span><b class="region">{{ 'กลับเฟส 180°' if result.metrics.inverted else 'เฟสเดียวกัน' }}</b><i>จาก covariance ของ waveform</i></div>
-        </div>
-
-        <div class="chart-card">
-          <div class="chart-head"><h3>Input / output waveforms</h3><span>mV · ms</span></div>
-          <div class="chart" id="chart-tran" data-chart="tran"></div>
-        </div>
-
-        <div class="split">
-          <div class="mini-table">
-            <h3>Transient measurements</h3>
-            <dl>
-              <dt>Simulated span</dt><dd>{{ result.metrics.stop_ms|num(3) }} ms</dd>
-              <dt>Time rows</dt><dd>{{ result.metrics.rows }}</dd>
-              <dt>Vin mean</dt><dd>{{ result.metrics.vin_mean_mv|num(3) }} mV</dd>
-              <dt>Vout mean</dt><dd>{{ (result.metrics.vout_mean_v * 1000)|num(3) }} mV</dd>
-            </dl>
-          </div>
-          <div class="note-card">
-            <h3>อ่าน waveform อย่างไร</h3>
-            <p>Amplitude วัดจากช่วงท้ายของการจำลอง (ตัด startup ออก 40%) แหล่งจ่ายเป็น <code>SIN(0 {{ params.amp_v }} {{ params.freq_hz }})</code> · Vout อยู่หลัง Cout จึงมีค่าเฉลี่ย ≈ 0 V และกราฟแสดงเฉพาะ AC component เพื่อเทียบกับ Vin ได้ชัด</p>
-            <p class="muted">กราฟนี้เป็น .tran ไม่ใช่ .ac — แกนนอนคือเวลา ไม่ใช่ความถี่</p>
-          </div>
-        </div>
-      {% else %}
-        <div class="empty-state">
-          <p class="empty-title">{{ 'ยังไม่มีผล Transient' if not errors else 'ยังไม่ได้จำลอง' }}</p>
-          <p>{{ 'แก้ไขค่าที่แจ้งเตือนด้านบน แล้วกด Run simulation อีกครั้ง' if errors else 'เลือกโหมด Transient แล้วกด Run simulation — ระบบจะจำลอง .tran ที่ amplitude และ frequency ที่กรอก' }}</p>
-        </div>
-      {% endif %}
-    </div>
-
-    {% if not result and not errors %}
-    <div class="idle-info">
-      <h3>Simulator นี้ทำอะไร</h3>
-      <div class="idle-grid">
-        <div><b>DC · .op</b><p>คำนวณ operating point จริงของ Q1 แล้วเทียบกับสมการ Analytical ของ dc_bias.py</p></div>
-        <div><b>AC · .ac</b><p>Sweep ความถี่ 0.1 Hz – 1 GHz แสดงขนาด Gain (dB) และ Phase จาก <code>V(vout)/V(vin)</code></p></div>
-        <div><b>Transient · .tran</b><p>จำลองรูปคลื่น Vin/Vout ตามเวลา ด้วย amplitude และ frequency ที่กรอก</p></div>
-      </div>
-      <p class="muted">Engine: {{ engine.version if engine.available else 'ไม่พบ ngspice' }} · Model: {{ model_name }} (BF = {{ model_beta }}) · ไม่มีข้อมูลจำลองใดถูก hard-code ในกราฟ</p>
-    </div>
-    {% endif %}
-
-    {% if result %}
-    <div class="provenance-blocks">
-      <details>
-        <summary>Netlist ที่ส่งให้ ngspice · run {{ result.run_id }}</summary>
-        <pre><code>{{ result.netlist }}</code></pre>
-      </details>
-      <details>
-        <summary>ngspice log (ตัดทอน)</summary>
-        <pre><code>{{ result.log }}</code></pre>
-      </details>
-    </div>
-    {% endif %}
-  </section>
 </div>
 
 {% if chart_data %}

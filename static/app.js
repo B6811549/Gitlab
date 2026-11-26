@@ -386,11 +386,19 @@
   }
 
   document.querySelectorAll(".tabs [data-tab]").forEach(function (button) {
-    button.addEventListener("click", function () { activateTab(button.dataset.tab); });
+    button.addEventListener("click", function () {
+      const radio = document.querySelector('input[name="mode"][value="' + button.dataset.tab + '"]');
+      if (radio) radio.checked = true;
+      markMode(button.dataset.tab);
+      activateTab(button.dataset.tab);
+    });
   });
 
   document.querySelectorAll("[data-mode]").forEach(function (radio) {
-    radio.addEventListener("change", function () { activateTab(radio.dataset.mode); });
+    radio.addEventListener("change", function () {
+      markMode(radio.dataset.mode);
+      activateTab(radio.dataset.mode);
+    });
   });
 
   /* ---------------------------------------------------------------- bias tabs */
@@ -412,30 +420,71 @@
 
   /* ---------------------------------------------------------------- value strip */
 
-  const strip = document.querySelector(".value-strip");
-  if (strip) {
+  const units = {
+    vcc: " V",
+    r1: " kΩ",
+    r2: " kΩ",
+    rc: " kΩ",
+    re: " kΩ",
+    rl: " kΩ",
+    cin: " µF",
+    cout: " µF",
+  };
+
+  const bound = document.querySelectorAll("[data-bind]");
+  if (bound.length) {
     const read = function (name) {
-      const input = document.querySelector('[name="' + name + '"]');
+      const input = document.querySelector('input[name="' + name + '"]');
       return input ? input.value.trim() : "";
     };
-    const bind = function (key, text) {
-      const target = strip.querySelector('[data-bind="' + key + '"]');
-      if (target) target.textContent = text || "—";
-    };
     const update = function () {
-      ["vcc", "r1", "r2", "rc", "re", "rl", "cin", "cout"].forEach(function (key) {
-        bind(key, read(key));
+      Object.keys(units).forEach(function (key) {
+        const text = read(key);
+        document.querySelectorAll('[data-bind="' + key + '"]').forEach(function (target) {
+          target.textContent = text ? text + units[key] : "—";
+        });
       });
       const amplitude = read("amp_mv");
       const frequency = read("freq_hz");
-      bind("source", amplitude && frequency
-        ? amplitude + " mV · " + formatFrequency(frequency)
-        : "");
+      document.querySelectorAll('[data-bind="amp_mv"]').forEach(function (target) {
+        target.textContent = amplitude || "—";
+      });
+      document.querySelectorAll('[data-bind="freq_hz"]').forEach(function (target) {
+        target.textContent = frequency ? formatFrequency(frequency) : "—";
+      });
     };
     document.querySelectorAll("[data-live]").forEach(function (input) {
       input.addEventListener("input", update);
     });
     update();
+  }
+
+  /* ---------------------------------------------------------------- circuit view */
+
+  function activateView(name) {
+    document.querySelectorAll("[data-view]").forEach(function (button) {
+      const active = button.dataset.view === name;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    document.querySelectorAll("[data-view-panel]").forEach(function (panel) {
+      panel.hidden = panel.dataset.viewPanel !== name;
+    });
+  }
+
+  document.querySelectorAll("[data-view]").forEach(function (button) {
+    button.addEventListener("click", function () { activateView(button.dataset.view); });
+  });
+
+  /* ---------------------------------------------------------------- mode rows */
+
+  function markMode(name) {
+    document.querySelectorAll(".mode-row").forEach(function (row) {
+      const radio = row.querySelector('input[name="mode"]');
+      row.classList.toggle("current", Boolean(radio && radio.value === name));
+    });
+    const label = document.querySelector("[data-mode-label]");
+    if (label) label.textContent = name === "tran" ? "TRANSIENT" : name.toUpperCase();
   }
 
   /* ---------------------------------------------------------------- submit state */

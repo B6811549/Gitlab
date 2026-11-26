@@ -15,6 +15,6 @@ test_transient_is_inverted_and_tracks_amplitude (test_lab04.SpiceIntegrationTest
 test_transient_scales_with_source_amplitude (test_lab04.SpiceIntegrationTests.test_transient_scales_with_source_amplitude) ... ok
 
 ----------------------------------------------------------------------
-Ran 15 tests in 0.741s
+Ran 15 tests in 4.206s
 
 OK
