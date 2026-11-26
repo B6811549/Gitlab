@@ -49,7 +49,7 @@ Target** image (`docs/reference/lab02-img1.webp`), not a pixel copy:
 
 | Target element | Implementation in this app |
 | --- | --- |
-| Dark navy app bar with course/lab badges | `.appbar` with ENG29 2121 and LAB 04 badges, model + ngspice chips |
+| Light app bar with blue course badge and teal vision badge | `.appbar` with ENG29 2121, Lab 04, version, model + ngspice chips |
 | Left workspace rail | `.labs-sidebar` with navigation, analysis-mode radios, source readout, project facts |
 | Central annotated schematic | one CE voltage-divider SVG; Q-point / AC / transient annotations appear only after a real run |
 | Right Circuit Configuration panel | `.config-column` form with grouped fields, units on every input, Run / Reset |

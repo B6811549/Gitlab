@@ -67,7 +67,7 @@
     "case": "B2",
     "check": "engine provenance",
     "expected": "ngspice + run id + model",
-    "observed": "NGSPICE Run e563236e01 ngspice-47 Model QN3904 190 ms ข้อมูลจาก SOLVER จริง",
+    "observed": "NGSPICE Run abae56e8ea ngspice-47 Model QN3904 222 ms ข้อมูลจาก SOLVER จริง",
     "pass": true,
     "evidence": ""
   },
