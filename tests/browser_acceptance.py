@@ -79,10 +79,15 @@ def kpis(page) -> dict[str, str]:
     return result
 
 
-def run_sim(page, mode: str, **overrides) -> None:
+def run_sim(page, **overrides) -> None:
+    """Fill the single configuration form and submit once.
+
+    One submission now asks ngspice for .op, .ac and .tran together; the
+    three result cards render at the same time.
+    """
+
     page.goto(BASE + "/", wait_until="load")
     page.evaluate("const details = document.querySelector('.field-details'); if (details) details.open = true;")
-    page.check(f'input[name="mode"][value="{mode}"]')
     values = dict(DEFAULT_FIELDS)
     values.update({key: str(value) for key, value in overrides.items()})
     for key, value in values.items():
@@ -137,7 +142,7 @@ def main() -> int:
         page.screenshot(path=str(CAPTURES / "b1-bias-divider.png"), full_page=True)
 
         # B2 — DC operating point from ngspice
-        run_sim(page, "dc")
+        run_sim(page)
         dc = kpis(page)
         vce = number(dc["VCE"])
         ic = number(dc["IC"])
@@ -159,7 +164,7 @@ def main() -> int:
         analytical = dc_bias.voltage_divider_bias(
             vcc=12, r1=100e3, r2=22e3, rc=2.2e3, re=1.5e3, beta=416.4, vbe=0.7
         )
-        run_sim(page, "dc", re="1.5")
+        run_sim(page, re="1.5")
         dc2 = kpis(page)
         vce2 = number(dc2["VCE"])
         ic2 = number(dc2["IC"])
@@ -181,20 +186,20 @@ def main() -> int:
         check("B3", "results are not identical to defaults", "VCE ≠ 7.754 V", f"{vce2} V vs 7.754 V", abs(vce2 - 7.754) > 0.5)
         page.screenshot(path=str(CAPTURES / "b3-dc-re-changed.png"), full_page=True)
 
-        # B4 — AC Bode plots from real sweep data
-        run_sim(page, "ac")
+        # B4 — AC Bode plots from real sweep data (one dual-axis chart)
+        run_sim(page)
         ac = kpis(page)
-        points = page.evaluate("JSON.parse(document.getElementById('sim-data').textContent).freq_hz.length")
-        series = page.locator(".chart svg path.series-line").count()
+        points = page.evaluate("JSON.parse(document.getElementById('sim-data').textContent).ac.freq_hz.length")
+        series = page.locator("#chart-ac svg path.series-line").count()
         check("B4", "frequency points", "> 100", points, points > 100)
-        check("B4", "two Bode charts (magnitude + phase)", 2, series, series == 2)
+        check("B4", "magnitude + phase series", 2, series, series == 2)
         check("B4", "gain at 1 kHz", "+4.89 dB", ac.get("GAIN @ 1 KHZ"), "4.89" in (ac.get("GAIN @ 1 KHZ") or ""))
         check("B4", "low corner fL", "1.786 Hz", ac.get("FL (−3 DB)"), "1.786" in (ac.get("FL (−3 DB)") or ""))
         check("B4", "high corner fH", "128.7 MHz", ac.get("FH (−3 DB)"), "128.7" in (ac.get("FH (−3 DB)") or ""))
         page.screenshot(path=str(CAPTURES / "b4-ac-bode.png"), full_page=True)
 
         # B5 — transient at 10 mV / 1 kHz
-        run_sim(page, "tran")
+        run_sim(page)
         tran = kpis(page)
         vout = number(tran["VOUT PEAK"])
         check("B5", "Vin peak", "10 mV", tran.get("VIN PEAK"), "10" in (tran.get("VIN PEAK") or ""))
@@ -204,7 +209,7 @@ def main() -> int:
         page.screenshot(path=str(CAPTURES / "b5-transient.png"), full_page=True)
 
         # B6 — change source amplitude, waveform must scale
-        run_sim(page, "tran", amp_mv="20")
+        run_sim(page, amp_mv="20")
         tran2 = kpis(page)
         vout2 = number(tran2["VOUT PEAK"])
         check("B6", "Vout peak doubles with 20 mV source", f"≈ {2 * vout:.3f} mV", f"{vout2} mV", abs(vout2 - 2 * vout) <= 0.3)
@@ -212,7 +217,7 @@ def main() -> int:
         page.screenshot(path=str(CAPTURES / "b6-transient-20mv.png"), full_page=True)
 
         # B7 — invalid RE must fail loudly and show no result
-        run_sim(page, "dc", re="0")
+        run_sim(page, re="0")
         alert = page.locator(".alert.error").inner_text()
         status = page.locator(".status-pill").inner_text()
         has_result = page.locator(".provenance-line").count()
@@ -222,7 +227,7 @@ def main() -> int:
         page.screenshot(path=str(CAPTURES / "b7-invalid-re.png"), full_page=True)
 
         # B8 — desktop and mobile layout, no clipped content
-        run_sim(page, "tran")
+        run_sim(page)
         page.set_viewport_size({"width": 1280, "height": 900})
         page.goto(BASE + "/", wait_until="load")
         overflow_desktop = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
@@ -230,14 +235,14 @@ def main() -> int:
         page.screenshot(path=str(CAPTURES / "b8-desktop-1280.png"), full_page=True)
 
         page.set_viewport_size({"width": 390, "height": 844})
-        run_sim(page, "tran")
+        run_sim(page)
         overflow_mobile = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
         check("B8", "mobile 390 px has no horizontal overflow", 0, overflow_mobile, overflow_mobile <= 1)
         page.screenshot(path=str(CAPTURES / "b8-mobile-390.png"), full_page=True)
 
-        # Mobile AC view too, so both chart types are proven at phone width.
+        # Mobile results view too, so both chart types are proven at phone width.
         page.set_viewport_size({"width": 390, "height": 844})
-        run_sim(page, "ac")
+        run_sim(page)
         overflow_ac = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
         check("B8", "mobile AC view has no horizontal overflow", 0, overflow_ac, overflow_ac <= 1)
         page.screenshot(path=str(CAPTURES / "b8-mobile-390-ac.png"), full_page=True)

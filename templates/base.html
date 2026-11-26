@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}BJT CE Amplifier Simulator{% endblock %}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b2239'/%3E%3Crect x='10' y='10' width='12' height='12' rx='2' fill='none' stroke='%232dd4bf' stroke-width='2'/%3E%3Cpath d='M13 6v4M19 6v4M13 22v4M19 22v4M6 13h4M6 19h4M22 13h4M22 19h4' stroke='%232dd4bf' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f1f8fc'/%3E%3Crect x='10' y='10' width='12' height='12' rx='2' fill='none' stroke='%230f766e' stroke-width='2'/%3E%3Cpath d='M13 6v4M19 6v4M13 22v4M19 22v4M6 13h4M6 19h4M22 13h4M22 19h4' stroke='%230f766e' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
 <header class="appbar">
@@ -25,20 +25,27 @@
 
     <div class="appbar-badges">
       <span class="badge badge-course">ENG29 2121</span>
-      <span class="badge badge-lab">{% block lab_badge %}LAB 04 · FINAL PROJECT VISION{% endblock %}</span>
+      <span class="badge badge-lab">{% block lab_badge %}FINAL PROJECT VISION{% endblock %}</span>
     </div>
 
     <div class="appbar-right">
-      <nav class="topnav" aria-label="หน้าหลัก">
-        <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}class="active" aria-current="page"{% endif %}>Simulator</a>
-        <a href="{{ url_for('bias') }}" {% if request.endpoint == 'bias' %}class="active" aria-current="page"{% endif %}>Lab 3 · Bias</a>
-      </nav>
+      <label class="header-select-wrap">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5.5h12M6.5 10h7M9 14.5h2"/></svg>
+        <select id="lab-switcher" class="header-select" aria-label="เลือกแล็ป">
+          <option value="{{ url_for('index') }}" {% if request.endpoint == 'index' %}selected{% endif %}>Common Emitter Lab (Final Project)</option>
+          <option value="{{ url_for('bias') }}" {% if request.endpoint == 'bias' %}selected{% endif %}>DC Bias Calculator (Lab 3)</option>
+        </select>
+        <svg class="select-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg>
+      </label>
       <span class="version-chip" title="Local project version">v1.0.0</span>
-      <span class="model-chip" title="BJT model used in every generated netlist">CE Lab · {{ model_name }}</span>
-      <span class="engine-chip {{ 'ok' if engine.available else 'bad' }}" title="{{ engine.path or 'ngspice executable not found' }}">
-        <span class="dot" aria-hidden="true"></span>
-        <span>{{ engine.version if engine.available else 'ngspice not found' }}</span>
+      <span class="icon-btn disabled" title="ยังไม่ได้ตั้งค่า GitHub remote — โปรเจกต์นี้เก็บในเครื่อง" aria-disabled="true">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 .2a8 8 0 0 0-2.5 15.6c.4.1.5-.2.5-.4v-1.4c-2.2.5-2.7-1-2.7-1-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.3 1.9.9 2.4.7.1-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.3-1 .1-2.1 0 0 .7-.2 2.2.8a7.6 7.6 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.1.5.5.8 1.2.8 2.1 0 3.1-1.9 3.7-3.6 3.9.3.3.6.8.6 1.6v2.4c0 .2.1.5.5.4A8 8 0 0 0 8 .2z"/></svg>
+        <span class="sr-only">GitHub (ยังไม่ได้เชื่อมต่อ)</span>
       </span>
+      <button type="button" class="save-btn" id="save-project">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h9l3 3v11H4z"/><path d="M7 3v5h6V3M7 17v-5h6v5"/></svg>
+        Save Project
+      </button>
     </div>
   </div>
 </header>

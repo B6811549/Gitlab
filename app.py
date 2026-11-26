@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 import sys
+from datetime import datetime
 
 from flask import Flask, render_template, request
 
@@ -287,43 +288,42 @@ def human_frequency(value: float | None) -> str:
 
 
 def build_checks(
-    result: dict | None,
+    results: dict[str, dict],
     params: spice_engine.CircuitParams | None,
     comparison: list[dict],
 ) -> list[dict]:
-    """Acceptance-style checks derived only from the run that just happened.
+    """Acceptance-style checks derived only from the runs that just happened.
 
-    A check is ``pass`` when the measured data satisfies the statement, ``fail``
-    when it does not, and ``info`` when the sweep simply cannot answer it.
-    Nothing here invents a value; every detail string is built from the result.
+    A check is ``pass`` when the measured data satisfies the statement and
+    ``fail`` when it does not.  Nothing here invents a value; every detail
+    string is built from the ngspice results of this submission.
     """
 
-    if not result:
+    if not results:
         return []
 
+    runs = list(results.values())
     checks: list[dict] = [
         {
-            "label": "ngspice run completed",
-            "detail": f"run {result['run_id']} · {result['elapsed_ms']:.0f} ms · {result['version']}",
+            "label": "Input validation passed",
+            "detail": f"{len(FIELDS)} fields checked before any netlist was written",
             "status": "pass",
-        }
+        },
+        {
+            "label": "ngspice analyses completed",
+            "detail": f"{len(runs)} runs · {sum(r['elapsed_ms'] for r in runs):.0f} ms total · {runs[0]['version']}",
+            "status": "pass",
+        },
     ]
 
-    if result["mode"] == "dc":
-        op = result["op"]
-        vce = op["vce"]
+    dc = results.get("dc")
+    if dc:
+        op = dc["op"]
         checks.append(
             {
-                "label": "Operating point in active region",
-                "detail": f"VCE = {vce:.3f} V · region = {op['region']}",
+                "label": "DC bias checked",
+                "detail": f"VCE = {op['vce']:.3f} V · region = {op['region']}",
                 "status": "pass" if op["region"] == "active" else "fail",
-            }
-        )
-        checks.append(
-            {
-                "label": "VCE below the supply rail",
-                "detail": f"{vce:.3f} V < VCC = {params.vcc:g} V" if params else f"{vce:.3f} V",
-                "status": "pass" if params and vce < params.vcc else "fail",
             }
         )
         ic_row = next((row for row in comparison if row["label"] == "IC"), None)
@@ -335,58 +335,38 @@ def build_checks(
                     "status": "pass" if ic_row["percent"] <= 10.0 else "fail",
                 }
             )
-        checks.append(
-            {
-                "label": "Node voltages parsed from the log",
-                "detail": f"VB {result['node']['vb']:.3f} V · VC {result['node']['vc']:.3f} V",
-                "status": "pass" if vce > 0 else "fail",
-            }
-        )
-
-    elif result["mode"] == "ac":
-        metrics = result["metrics"]
-        points = len(result["freq_hz"])
-        checks.append(
-            {
-                "label": "Frequency sweep returned data",
-                "detail": f"{points} plotted points over {human_frequency(metrics['sweep'][0])} – {human_frequency(metrics['sweep'][1])}",
-                "status": "pass" if points >= 20 else "fail",
-            }
-        )
-        checks.append(
-            {
-                "label": "Mid-band gain above 0 dB",
-                "detail": f"peak {metrics['peak_gain_db']:+.2f} dB at {human_frequency(metrics['peak_freq_hz'])}",
-                "status": "pass" if metrics["peak_gain_db"] > 0 else "fail",
-            }
-        )
-        estimate = result.get("estimate")
-        if estimate and metrics.get("gain_db_at_1k") is not None:
-            delta = abs(metrics["gain_db_at_1k"] - estimate["gain_db"])
+        else:
             checks.append(
                 {
-                    "label": "Gain near small-signal estimate",
-                    "detail": f"Δ = {delta:.2f} dB (limit 1.5 dB)",
-                    "status": "pass" if delta <= 1.5 else "fail",
+                    "label": "VCE below the supply rail",
+                    "detail": f"{op['vce']:.3f} V < VCC = {params.vcc:g} V" if params else f"{op['vce']:.3f} V",
+                    "status": "pass" if params and op["vce"] < params.vcc else "fail",
                 }
+            )
+
+    ac = results.get("ac")
+    if ac:
+        metrics = ac["metrics"]
+        corners = ""
+        if metrics["f_low_hz"] and metrics["f_high_hz"]:
+            corners = (
+                f" · fL {human_frequency(metrics['f_low_hz'])}"
+                f" – fH {human_frequency(metrics['f_high_hz'])}"
             )
         checks.append(
             {
-                "label": "Low corner located in sweep",
-                "detail": human_frequency(metrics["f_low_hz"]) + " (−3 dB)",
-                "status": "pass" if metrics["f_low_hz"] else "info",
-            }
-        )
-        checks.append(
-            {
-                "label": "High corner located in sweep",
-                "detail": human_frequency(metrics["f_high_hz"]) + " (−3 dB)",
-                "status": "pass" if metrics["f_high_hz"] else "info",
+                "label": "AC gain checked",
+                "detail": (
+                    f"{metrics['gain_db_at_1k']:+.2f} dB @ 1 kHz"
+                    f" · peak {metrics['peak_gain_db']:+.2f} dB{corners}"
+                ),
+                "status": "pass" if metrics["peak_gain_db"] > 0 else "fail",
             }
         )
 
-    else:
-        metrics = result["metrics"]
+    tran = results.get("tran")
+    if tran:
+        metrics = tran["metrics"]
         expected_vin = params.amp_v * 1e3 if params else None
         vin_error = (
             abs(metrics["vin_peak_mv"] - expected_vin) / expected_vin * 100.0
@@ -395,9 +375,12 @@ def build_checks(
         )
         checks.append(
             {
-                "label": "Transient returned a waveform",
-                "detail": f"{metrics['rows']} rows over {metrics['stop_ms']:.3g} ms",
-                "status": "pass" if metrics["rows"] >= 100 else "fail",
+                "label": "Transient response checked",
+                "detail": (
+                    f"Vout peak {metrics['vout_peak_mv']:.3f} mV · "
+                    f"{'180° inverted' if metrics['inverted'] else 'in phase'}"
+                ),
+                "status": "pass" if metrics["vout_peak_mv"] > 0 and metrics["inverted"] else "fail",
             }
         )
         checks.append(
@@ -409,20 +392,6 @@ def build_checks(
                     else f"{metrics['vin_peak_mv']:.3f} mV"
                 ),
                 "status": "pass" if vin_error is not None and vin_error <= 2.0 else "fail",
-            }
-        )
-        checks.append(
-            {
-                "label": "Common-emitter phase inversion",
-                "detail": "กลับเฟส 180°" if metrics["inverted"] else "ไม่กลับเฟส",
-                "status": "pass" if metrics["inverted"] else "fail",
-            }
-        )
-        checks.append(
-            {
-                "label": "Output amplitude above zero",
-                "detail": f"Vout = {metrics['vout_peak_mv']:.3f} mV peak",
-                "status": "pass" if metrics["vout_peak_mv"] > 0 else "fail",
             }
         )
 
@@ -445,67 +414,87 @@ def inject_engine() -> dict:
 @app.route("/", methods=["GET", "POST"])
 def index():
     values = dict(DEFAULTS)
-    mode = "dc"
     errors: list[str] = []
-    result = None
-    failure = None
+    results: dict[str, dict] = {}
+    failures: list[dict] = []
     analytical = None
     params = None
+    comparison: list[dict] = []
+    validate_requested = False
 
     if request.method == "POST":
-        mode = request.form.get("mode", "dc")
-        if mode not in MODES:
-            errors.append("โหมดวิเคราะห์ไม่ถูกต้อง")
-            mode = "dc"
+        validate_requested = request.form.get("validate") == "1"
         params, values, errors = parse_spice_form(request.form)
-        if params is not None:
+        if params is not None and not errors:
             analytical = analytical_divider(params)
-            if not errors:
+            for mode, label in (("dc", "DC (.op)"), ("ac", "AC (.ac)"), ("tran", "Transient (.tran)")):
                 try:
-                    result = spice_engine.run(mode, params)
+                    results[mode] = spice_engine.run(mode, params)
                 except spice_engine.SpiceError as exc:
-                    errors.append(exc.message)
-                    failure = {"stage": exc.stage, "log": exc.log}
+                    errors.append(f"{label}: {exc.message}")
+                    failures.append({"mode": mode, "stage": exc.stage, "log": exc.log})
                 except Exception as exc:  # pragma: no cover - defensive boundary
-                    print(f"unexpected simulation failure: {exc}", file=sys.stderr)
-                    errors.append("เกิดข้อผิดพลาดที่ไม่คาดคิดระหว่างจำลอง ดู Log ด้านล่าง")
-                    failure = {"stage": "internal", "log": ""}
+                    print(f"unexpected {mode} failure: {exc}", file=sys.stderr)
+                    errors.append(f"{label}: เกิดข้อผิดพลาดที่ไม่คาดคิดระหว่างจำลอง")
+                    failures.append({"mode": mode, "stage": "internal", "log": ""})
+            analytical_dict = analytical.as_dict() if analytical else None
+            comparison = build_comparison(results.get("dc"), analytical_dict)
+
+    checks = build_checks(results, params, comparison)
+    check_failures = sum(1 for check in checks if check["status"] == "fail")
+    status = "error" if errors else ("success" if results else "idle")
 
     chart_data = None
-    if result and result["mode"] == "ac":
-        chart_data = {
-            "mode": "ac",
-            "freq_hz": result["freq_hz"],
-            "gain_db": result["gain_db"],
-            "phase_deg": result["phase_deg"],
-        }
-    elif result and result["mode"] == "tran":
-        chart_data = {
-            "mode": "tran",
-            "t_ms": result["t_ms"],
-            "vin_mv": result["vin_mv"],
-            "vout_mv": result["vout_mv"],
-            "vout_ac_mv": result["vout_ac_mv"],
-        }
+    if results:
+        chart_data = {}
+        dc = results.get("dc")
+        if dc:
+            chart_data["dc"] = {
+                "vb": dc["node"]["vb"],
+                "ve": dc["node"]["ve"],
+                "vc": dc["node"]["vc"],
+                "vce": dc["op"]["vce"],
+                "ic_ma": dc["op"]["ic_ma"],
+                "region": dc["op"]["region"],
+            }
+        ac = results.get("ac")
+        if ac:
+            chart_data["ac"] = {
+                "freq_hz": ac["freq_hz"],
+                "gain_db": ac["gain_db"],
+                "phase_deg": ac["phase_deg"],
+                "marker": {
+                    "freq_hz": 1000.0,
+                    "gain_db": ac["metrics"]["gain_db_at_1k"],
+                    "phase_deg": ac["metrics"]["phase_deg_at_1k"],
+                },
+            }
+        tran = results.get("tran")
+        if tran:
+            chart_data["tran"] = {
+                "t_ms": tran["t_ms"],
+                "vin_mv": tran["vin_mv"],
+                "vout_mv": tran["vout_mv"],
+                "vout_ac_mv": tran["vout_ac_mv"],
+            }
 
-    analytical_dict = analytical.as_dict() if analytical else None
-    comparison = build_comparison(result, analytical_dict)
-    checks = build_checks(result, params, comparison)
     return render_template(
         "index.html",
         values=values,
-        mode=mode,
         errors=errors,
-        result=result,
-        failure=failure,
-        analytical=analytical_dict,
+        results=results,
+        failures=failures,
+        analytical=analytical.as_dict() if analytical else None,
         comparison=comparison,
         checks=checks,
-        check_failures=sum(1 for check in checks if check["status"] == "fail"),
+        check_failures=check_failures,
         params=params,
         chart_data=chart_data,
-        status=("error" if errors else ("success" if result else "idle")),
+        status=status,
         defaults=DEFAULTS,
+        total_elapsed_ms=sum(r["elapsed_ms"] for r in results.values()),
+        run_time=datetime.now().strftime("%d %b %Y, %H:%M") if results else None,
+        validate_requested=validate_requested,
     )
 
 
@@ -558,7 +547,10 @@ BIAS_TITLES = {
 
 @app.route("/bias", methods=["GET", "POST"])
 def bias():
-    mode = request.form.get("bias_mode", "fixed") if request.method == "POST" else "fixed"
+    if request.method == "POST":
+        mode = request.form.get("bias_mode", "fixed")
+    else:
+        mode = request.args.get("mode", "fixed")
     if mode not in BIAS_FIELDS:
         mode = "fixed"
 
