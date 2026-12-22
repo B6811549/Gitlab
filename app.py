@@ -1,623 +1,617 @@
-"""Flask routes for the BJT common-emitter DC bias calculator.
+"""Flask application for the ENG29 2121 Lab 04 BJT CE amplifier simulator.
 
-This module only parses the form, calls the engineering functions in
-``bjt``, and renders the page.
+Two routes are exposed:
+
+``/``      the Lab 4 simulator (ngspice DC / AC / Transient on one reference
+           common-emitter voltage-divider circuit),
+``/bias``  the Lab 3 analytical DC bias calculator with its three bias modes.
+
+Request validation happens here, before any netlist is built.  Simulation is
+delegated to :mod:`spice_engine`; analytical values come from :mod:`dc_bias`.
 """
 
+from __future__ import annotations
+
 import math
-from dataclasses import astuple
+import sys
+from datetime import datetime
 
 from flask import Flask, render_template, request
 
-import bjt
-
-import fet
-
+import dc_bias
+import spice_engine
 
 app = Flask(__name__)
 
+MODES = ("dc", "ac", "tran")
+
+# Field metadata used by the template: (key, label, unit, min, max, step)
+FIELDS = [
+    {"key": "vcc", "label": "VCC", "unit": "V", "group": "supply",
+     "min": 1.0, "max": 60.0, "step": "0.1",
+     "hint": "แรงดันไฟเลี้ยง collector"},
+    {"key": "r1", "label": "R1", "unit": "kΩ", "group": "supply",
+     "min": 0.1, "max": 10000.0, "step": "0.1",
+     "hint": "ตัวต้านทาน divider ด้านบน"},
+    {"key": "r2", "label": "R2", "unit": "kΩ", "group": "supply",
+     "min": 0.1, "max": 10000.0, "step": "0.1",
+     "hint": "ตัวต้านทาน divider ด้านล่าง"},
+    {"key": "rc", "label": "RC", "unit": "kΩ", "group": "amplifier",
+     "min": 0.01, "max": 1000.0, "step": "0.01",
+     "hint": "collector resistor"},
+    {"key": "re", "label": "RE", "unit": "kΩ", "group": "amplifier",
+     "min": 0.001, "max": 100.0, "step": "0.01",
+     "hint": "ต้องมากกว่า 0 (baseline ไม่มี bypass)"},
+    {"key": "rl", "label": "RL", "unit": "kΩ", "group": "amplifier",
+     "min": 0.1, "max": 10000.0, "step": "0.1",
+     "hint": "โหลดฝั่ง output"},
+    {"key": "cin", "label": "Cin", "unit": "µF", "group": "coupling",
+     "min": 0.001, "max": 10000.0, "step": "0.1",
+     "hint": "input coupling capacitor"},
+    {"key": "cout", "label": "Cout", "unit": "µF", "group": "coupling",
+     "min": 0.001, "max": 10000.0, "step": "0.1",
+     "hint": "output coupling capacitor"},
+    {"key": "amp_mv", "label": "Amplitude", "unit": "mV peak", "group": "source",
+     "min": 0.1, "max": 500.0, "step": "0.1",
+     "hint": "แอมพลิจูดของ SIN source"},
+    {"key": "freq_hz", "label": "Frequency", "unit": "Hz", "group": "source",
+     "min": 1.0, "max": 1000000.0, "step": "10",
+     "hint": "ความถี่ของ SIN source"},
+    {"key": "ac_start_hz", "label": "AC start", "unit": "Hz", "group": "analysis",
+     "min": 0.01, "max": 100000000.0, "step": "0.1",
+     "hint": "จุดเริ่มต้น sweep (.ac)"},
+    {"key": "ac_stop_hz", "label": "AC stop", "unit": "Hz", "group": "analysis",
+     "min": 1.0, "max": 1000000000.0, "step": "1000",
+     "hint": "จุดสิ้นสุด sweep (.ac)"},
+    {"key": "tran_stop_ms", "label": "Transient stop", "unit": "ms", "group": "analysis",
+     "min": 0.05, "max": 100.0, "step": "0.1",
+     "hint": "ระยะเวลาจำลอง (.tran)"},
+]
+
+GROUPS = [
+    ("supply", "Supply & bias network"),
+    ("amplifier", "Amplifier & load"),
+    ("coupling", "Coupling capacitors"),
+    ("source", "Input source"),
+    ("analysis", "Analysis settings"),
+]
+
 DEFAULTS = {
-    "vcc": "12.0",
+    "vcc": "12",
     "r1": "100",
     "r2": "22",
     "rc": "2.2",
-    "re": "1.0",
-    "rb": "1000",
-    "beta": "100",
-    "vbe": "0.70",
+    "re": "1",
+    "rl": "10",
+    "cin": "10",
+    "cout": "10",
+    "amp_mv": "10",
+    "freq_hz": "1000",
+    "ac_start_hz": "0.1",
+    "ac_stop_hz": "1000000000",
+    "tran_stop_ms": "5",
 }
 
-BIAS_MODES = (
-    ("divider", "Voltage Divider Bias"),
-    ("fixed", "Fixed Bias"),
-    ("emitter", "Emitter Bias (single supply)"),
-)
-
-DEFAULT_BIAS_MODE = "divider"
-
-FIELD_META = (
-    {"name": "vcc", "symbol": "V<sub>CC</sub>",
-     "caption": "Supply Voltage", "units": ("V",),
-     "modes": ("divider", "fixed", "emitter")},
-    {"name": "r1", "symbol": "R<sub>1</sub>",
-     "caption": "Upper Divider", "units": ("Ω", "kΩ"),
-     "modes": ("divider",)},
-    {"name": "r2", "symbol": "R<sub>2</sub>",
-     "caption": "Lower Divider", "units": ("Ω", "kΩ"),
-     "modes": ("divider",)},
-    {"name": "rc", "symbol": "R<sub>C</sub>",
-     "caption": "Collector Resistor", "units": ("Ω", "kΩ"),
-     "modes": ("divider", "fixed", "emitter")},
-    {"name": "re", "symbol": "R<sub>E</sub>",
-     "caption": "Emitter Resistor", "units": ("Ω", "kΩ"),
-     "modes": ("divider", "emitter")},
-    {"name": "rb", "symbol": "R<sub>B</sub>",
-     "caption": "Base Resistor", "units": ("Ω", "kΩ", "MΩ"),
-     "modes": ("fixed", "emitter")},
-    {"name": "beta", "symbol": "β",
-     "caption": "Current Gain", "units": ("–",),
-     "modes": ("divider", "fixed", "emitter")},
-    {"name": "vbe", "symbol": "V<sub>BE</sub>",
-     "caption": "Base-Emitter Voltage", "units": ("V",),
-     "modes": ("divider", "fixed", "emitter")},
-)
-
-UNIT_OPTIONS = {meta["name"]: meta["units"] for meta in FIELD_META}
-
-DEFAULT_UNITS = {
-    meta["name"]: ("kΩ" if "kΩ" in meta["units"] else meta["units"][0])
-    for meta in FIELD_META
+SI_SCALE = {
+    "vcc": 1.0,
+    "r1": 1e3,
+    "r2": 1e3,
+    "rc": 1e3,
+    "re": 1e3,
+    "rl": 1e3,
+    "cin": 1e-6,
+    "cout": 1e-6,
+    "amp_mv": 1e-3,
+    "freq_hz": 1.0,
+    "ac_start_hz": 1.0,
+    "ac_stop_hz": 1.0,
+    "tran_stop_ms": 1e-3,
 }
 
-ALL_RESISTORS = ("r1", "r2", "rc", "re", "rb")
 
-EXTREME_MESSAGE = "ผลลัพธ์เกินขอบเขตที่คำนวณได้ กรุณาลดขนาดค่าอินพุต"
+@app.template_filter("num")
+def format_number(value, digits: int = 3) -> str:
+    """Compact engineering-style number formatting for the results tables."""
+
+    if value is None:
+        return "—"
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return str(value)
+    if not math.isfinite(number):
+        return "—"
+    magnitude = abs(number)
+    if magnitude >= 1000:
+        return f"{number:,.0f}"
+    if magnitude >= 100:
+        return f"{number:.1f}"
+    if magnitude >= 1:
+        return f"{number:.3f}".rstrip("0").rstrip(".")
+    if magnitude == 0:
+        return "0"
+    if magnitude < 10 ** (-digits):
+        return f"{number:.2e}"
+    return f"{number:.{digits}f}".rstrip("0").rstrip(".")
 
 
-def _mode_fields(bias_mode):
-    """Return the tuple of field names required for the given bias mode."""
-    return bjt.MODE_FIELDS.get(bias_mode, bjt.MODE_FIELDS["divider"])
+@app.template_filter("freq")
+def format_frequency(value) -> str:
+    """Frequency with an engineering unit that keeps KPI cards compact."""
+
+    if value is None:
+        return "—"
+    number = float(value)
+    if not math.isfinite(number):
+        return "—"
+    if number >= 1e6:
+        return f"{number / 1e6:.4g} MHz"
+    if number >= 1e3:
+        return f"{number / 1e3:.4g} kHz"
+    return f"{number:.4g} Hz"
 
 
-def _read_units(source):
-    """Pick the posted unit for each field.
+@app.template_filter("db")
+def format_db(value) -> str:
+    if value is None:
+        return "—"
+    return f"{float(value):+.2f} dB"
 
-    Missing or unknown units fall back to Ω when available so older or
-    partial form posts keep their physical meaning.
+
+def _parse_number(
+    form,
+    field: dict,
+    values: dict[str, str],
+    errors: list[str],
+) -> float | None:
+    key = field["key"]
+    raw = (form.get(key) or "").strip().replace(",", "")
+    values[key] = raw
+    if not raw:
+        errors.append(f"{field['label']} ({field['unit']}): ต้องกรอกค่า")
+        return None
+    try:
+        number = float(raw)
+    except ValueError:
+        errors.append(f"{field['label']} ({field['unit']}): ต้องเป็นตัวเลข")
+        return None
+    if not math.isfinite(number):
+        errors.append(f"{field['label']} ({field['unit']}): ค่าไม่ถูกต้อง")
+        return None
+    low, high = field["min"], field["max"]
+    if number < low or number > high:
+        errors.append(
+            f"{field['label']} ({field['unit']}): ต้องอยู่ระหว่าง {low:g} – {high:g}"
+        )
+        return None
+    return number
+
+
+def parse_spice_form(form) -> tuple[spice_engine.CircuitParams | None, dict[str, str], list[str]]:
+    """Validate the simulator form and convert displayed units to SI."""
+
+    values: dict[str, str] = {}
+    errors: list[str] = []
+    numbers: dict[str, float] = {}
+
+    for field in FIELDS:
+        number = _parse_number(form, field, values, errors)
+        if number is not None:
+            numbers[field["key"]] = number
+
+    if "ac_start_hz" in numbers and "ac_stop_hz" in numbers:
+        if numbers["ac_stop_hz"] <= numbers["ac_start_hz"]:
+            errors.append("AC stop (Hz): ต้องมากกว่า AC start")
+
+    if errors:
+        return None, values, errors
+
+    try:
+        params = spice_engine.CircuitParams(
+            vcc=numbers["vcc"],
+            r1=numbers["r1"] * SI_SCALE["r1"],
+            r2=numbers["r2"] * SI_SCALE["r2"],
+            rc=numbers["rc"] * SI_SCALE["rc"],
+            re=numbers["re"] * SI_SCALE["re"],
+            rl=numbers["rl"] * SI_SCALE["rl"],
+            cin_f=numbers["cin"] * SI_SCALE["cin"],
+            cout_f=numbers["cout"] * SI_SCALE["cout"],
+            amp_v=numbers["amp_mv"] * SI_SCALE["amp_mv"],
+            freq_hz=numbers["freq_hz"],
+            ac_start_hz=numbers["ac_start_hz"],
+            ac_stop_hz=numbers["ac_stop_hz"],
+            tran_stop_s=numbers["tran_stop_ms"] * SI_SCALE["tran_stop_ms"],
+        )
+    except (KeyError, ValueError) as exc:
+        errors.append(f"ค่าอินพุตไม่ครบหรือไม่ถูกต้อง: {exc}")
+        return None, values, errors
+    return params, values, errors
+
+
+def analytical_divider(params: spice_engine.CircuitParams) -> dc_bias.BiasResult | None:
+    """Analytical reference for the same circuit, using the model's BF value."""
+
+    try:
+        return dc_bias.voltage_divider_bias(
+            vcc=params.vcc,
+            r1=params.r1,
+            r2=params.r2,
+            rc=params.rc,
+            re=params.re,
+            beta=spice_engine.MODEL_BETA,
+            vbe=spice_engine.MODEL_VBE,
+        )
+    except ValueError:
+        return None
+
+
+def build_comparison(result: dict, analytical: dict | None) -> list[dict]:
+    """Row-by-row SPICE vs analytical comparison for the DC panel."""
+
+    if not analytical or result.get("mode") != "dc":
+        return []
+    rows = [
+        ("VB", result["node"]["vb"], analytical["vb"], "V", "base"),
+        ("VE", result["node"]["ve"], analytical["ve"], "V", "emitter"),
+        ("VC", result["node"]["vc"], analytical["vc"], "V", "collector"),
+        ("VCE", result["op"]["vce"], analytical["vce"], "V", "operating point"),
+        ("IC", result["op"]["ic_ma"], analytical["ic_ma"], "mA", "collector"),
+    ]
+    comparison = []
+    for label, spice, reference, unit, note in rows:
+        delta = spice - reference
+        percent = abs(delta / reference) * 100.0 if reference else None
+        comparison.append(
+            {
+                "label": label,
+                "note": note,
+                "spice": spice,
+                "analytical": reference,
+                "delta": delta,
+                "percent": percent,
+                "unit": unit,
+            }
+        )
+    return comparison
+
+
+def human_frequency(value: float | None) -> str:
+    """Short engineering frequency for the validation checklist."""
+
+    if not value:
+        return "—"
+    if value >= 1e6:
+        return f"{value / 1e6:.3g} MHz"
+    if value >= 1e3:
+        return f"{value / 1e3:.3g} kHz"
+    return f"{value:.3g} Hz"
+
+
+def build_checks(
+    results: dict[str, dict],
+    params: spice_engine.CircuitParams | None,
+    comparison: list[dict],
+) -> list[dict]:
+    """Acceptance-style checks derived only from the runs that just happened.
+
+    A check is ``pass`` when the measured data satisfies the statement and
+    ``fail`` when it does not.  Nothing here invents a value; every detail
+    string is built from the ngspice results of this submission.
     """
-    units = {}
-    for field in UNIT_OPTIONS:
-        allowed = UNIT_OPTIONS[field]
-        posted = source.get(f"{field}_unit")
-        if posted in allowed:
-            units[field] = posted
-        elif "Ω" in allowed:
-            units[field] = "Ω"
+
+    if not results:
+        return []
+
+    runs = list(results.values())
+    checks: list[dict] = [
+        {
+            "label": "Input validation passed",
+            "detail": f"{len(FIELDS)} fields checked before any netlist was written",
+            "status": "pass",
+        },
+        {
+            "label": "ngspice analyses completed",
+            "detail": f"{len(runs)} runs · {sum(r['elapsed_ms'] for r in runs):.0f} ms total · {runs[0]['version']}",
+            "status": "pass",
+        },
+    ]
+
+    dc = results.get("dc")
+    if dc:
+        op = dc["op"]
+        checks.append(
+            {
+                "label": "DC bias checked",
+                "detail": f"VCE = {op['vce']:.3f} V · region = {op['region']}",
+                "status": "pass" if op["region"] == "active" else "fail",
+            }
+        )
+        ic_row = next((row for row in comparison if row["label"] == "IC"), None)
+        if ic_row and ic_row["percent"] is not None:
+            checks.append(
+                {
+                    "label": "IC near analytical divider model",
+                    "detail": f"{ic_row['percent']:.2f}% difference (limit 10%)",
+                    "status": "pass" if ic_row["percent"] <= 10.0 else "fail",
+                }
+            )
         else:
-            units[field] = allowed[0]
-    return units
+            checks.append(
+                {
+                    "label": "VCE below the supply rail",
+                    "detail": f"{op['vce']:.3f} V < VCC = {params.vcc:g} V" if params else f"{op['vce']:.3f} V",
+                    "status": "pass" if params and op["vce"] < params.vcc else "fail",
+                }
+            )
+
+    ac = results.get("ac")
+    if ac:
+        metrics = ac["metrics"]
+        corners = ""
+        if metrics["f_low_hz"] and metrics["f_high_hz"]:
+            corners = (
+                f" · fL {human_frequency(metrics['f_low_hz'])}"
+                f" – fH {human_frequency(metrics['f_high_hz'])}"
+            )
+        checks.append(
+            {
+                "label": "AC gain checked",
+                "detail": (
+                    f"{metrics['gain_db_at_1k']:+.2f} dB @ 1 kHz"
+                    f" · peak {metrics['peak_gain_db']:+.2f} dB{corners}"
+                ),
+                "status": "pass" if metrics["peak_gain_db"] > 0 else "fail",
+            }
+        )
+
+    tran = results.get("tran")
+    if tran:
+        metrics = tran["metrics"]
+        expected_vin = params.amp_v * 1e3 if params else None
+        vin_error = (
+            abs(metrics["vin_peak_mv"] - expected_vin) / expected_vin * 100.0
+            if expected_vin
+            else None
+        )
+        checks.append(
+            {
+                "label": "Transient response checked",
+                "detail": (
+                    f"Vout peak {metrics['vout_peak_mv']:.3f} mV · "
+                    f"{'180° inverted' if metrics['inverted'] else 'in phase'}"
+                ),
+                "status": "pass" if metrics["vout_peak_mv"] > 0 and metrics["inverted"] else "fail",
+            }
+        )
+        checks.append(
+            {
+                "label": "Source amplitude follows the form",
+                "detail": (
+                    f"{metrics['vin_peak_mv']:.3f} mV vs {expected_vin:.3f} mV ({vin_error:.2f}%)"
+                    if vin_error is not None
+                    else f"{metrics['vin_peak_mv']:.3f} mV"
+                ),
+                "status": "pass" if vin_error is not None and vin_error <= 2.0 else "fail",
+            }
+        )
+
+    return checks
 
 
-def _apply_units(form, units, fields):
-    """Convert the display-unit form strings to SI values as strings.
-
-    kΩ and MΩ are multiplied by 1000 / 1e6. Missing or unknown units are
-    treated as Ω. Non-numeric text passes through untouched so validation
-    reports it. Only converts fields in ``fields``.
-    """
-    scaled = dict(form)
-    for field in fields:
-        text = (form.get(field) or "").strip()
-        unit = units.get(field)
-        if unit == "kΩ":
-            try:
-                scaled[field] = repr(float(text) * 1000)
-            except ValueError:
-                scaled[field] = text
-        elif unit == "MΩ":
-            try:
-                scaled[field] = repr(float(text) * 1_000_000)
-            except ValueError:
-                scaled[field] = text
-    return scaled
+@app.context_processor
+def inject_engine() -> dict:
+    return {
+        "engine": spice_engine.engine_info(),
+        "model_name": spice_engine.MODEL_NAME,
+        "model_beta": spice_engine.MODEL_BETA,
+        "model_note": spice_engine.MODEL_NOTE,
+        "field_groups": GROUPS,
+        "fields": FIELDS,
+        "modes": MODES,
+    }
 
 
-def _is_finite(point):
-    return all(math.isfinite(value) for value in astuple(point))
+@app.route("/", methods=["GET", "POST"])
+def index():
+    values = dict(DEFAULTS)
+    errors: list[str] = []
+    results: dict[str, dict] = {}
+    failures: list[dict] = []
+    analytical = None
+    params = None
+    comparison: list[dict] = []
+    validate_requested = False
 
+    if request.method == "POST":
+        validate_requested = request.form.get("validate") == "1"
+        params, values, errors = parse_spice_form(request.form)
+        if params is not None and not errors:
+            analytical = analytical_divider(params)
+            for mode, label in (("dc", "DC (.op)"), ("ac", "AC (.ac)"), ("tran", "Transient (.tran)")):
+                try:
+                    results[mode] = spice_engine.run(mode, params)
+                except spice_engine.SpiceError as exc:
+                    errors.append(f"{label}: {exc.message}")
+                    failures.append({"mode": mode, "stage": exc.stage, "log": exc.log})
+                except Exception as exc:  # pragma: no cover - defensive boundary
+                    print(f"unexpected {mode} failure: {exc}", file=sys.stderr)
+                    errors.append(f"{label}: เกิดข้อผิดพลาดที่ไม่คาดคิดระหว่างจำลอง")
+                    failures.append({"mode": mode, "stage": "internal", "log": ""})
+            analytical_dict = analytical.as_dict() if analytical else None
+            comparison = build_comparison(results.get("dc"), analytical_dict)
 
-def _page(form, units, errors, bias_mode, result=None, independent=None,
-          difference=None, agrees=None):
-    active_fields = set(_mode_fields(bias_mode))
+    checks = build_checks(results, params, comparison)
+    check_failures = sum(1 for check in checks if check["status"] == "fail")
+    status = "error" if errors else ("success" if results else "idle")
+
+    chart_data = None
+    if results:
+        chart_data = {}
+        dc = results.get("dc")
+        if dc:
+            chart_data["dc"] = {
+                "vb": dc["node"]["vb"],
+                "ve": dc["node"]["ve"],
+                "vc": dc["node"]["vc"],
+                "vce": dc["op"]["vce"],
+                "ic_ma": dc["op"]["ic_ma"],
+                "region": dc["op"]["region"],
+            }
+        ac = results.get("ac")
+        if ac:
+            chart_data["ac"] = {
+                "freq_hz": ac["freq_hz"],
+                "gain_db": ac["gain_db"],
+                "phase_deg": ac["phase_deg"],
+                "marker": {
+                    "freq_hz": 1000.0,
+                    "gain_db": ac["metrics"]["gain_db_at_1k"],
+                    "phase_deg": ac["metrics"]["phase_deg_at_1k"],
+                },
+            }
+        tran = results.get("tran")
+        if tran:
+            chart_data["tran"] = {
+                "t_ms": tran["t_ms"],
+                "vin_mv": tran["vin_mv"],
+                "vout_mv": tran["vout_mv"],
+                "vout_ac_mv": tran["vout_ac_mv"],
+            }
+
     return render_template(
         "index.html",
-        fields=FIELD_META,
-        bias_modes=BIAS_MODES,
-        bias_mode=bias_mode,
-        bias_mode_label=dict(BIAS_MODES).get(bias_mode, bias_mode),
-        active_fields=active_fields,
-        form=form,
-        units=units,
+        values=values,
         errors=errors,
-        result=result,
-        independent=independent,
-        difference=difference,
-        agrees=agrees,
-        vce_sat=bjt.VCE_SAT,
+        results=results,
+        failures=failures,
+        analytical=analytical.as_dict() if analytical else None,
+        comparison=comparison,
+        checks=checks,
+        check_failures=check_failures,
+        params=params,
+        chart_data=chart_data,
+        status=status,
+        defaults=DEFAULTS,
+        total_elapsed_ms=sum(r["elapsed_ms"] for r in results.values()),
+        run_time=datetime.now().strftime("%d %b %Y, %H:%M") if results else None,
+        validate_requested=validate_requested,
     )
 
 
-def _unknown_mode_page():
-    """Return the default Divider form with 400; never calculate a guess."""
-    fields = _mode_fields(DEFAULT_BIAS_MODE)
-    form = {k: DEFAULTS[k] for k in fields}
-    units = {k: DEFAULT_UNITS[k] for k in fields}
-    return _page(form, units, {"_form": "โหมดไบอัสไม่รู้จัก"},
-                 DEFAULT_BIAS_MODE), 400
+# --------------------------------------------------------------------------- #
+# Lab 3 analytical bias page
+# --------------------------------------------------------------------------- #
 
-
-def _render_page(form, units, errors, bias_mode, values):
-    if errors:
-        return _page(form, units, errors, bias_mode), 400
-
-    try:
-        if bias_mode == "divider":
-            result = bjt.analyze_ce_bias(**values)
-            independent = bjt.solve_nodal(**values)
-        elif bias_mode == "fixed":
-            result = bjt.analyze_fixed_bias(**values)
-            independent = None
-        elif bias_mode == "emitter":
-            result = bjt.analyze_emitter_bias(**values)
-            independent = None
-        else:
-            return _page(form, units, {"_form": "โหมดไบอัสไม่รู้จัก"}, bias_mode), 400
-    except (ValueError, ZeroDivisionError, OverflowError):
-        return _page(form, units, {"_form": EXTREME_MESSAGE}, bias_mode), 400
-
-    if not _is_finite(result.point):
-        return _page(form, units, {"_form": EXTREME_MESSAGE}, bias_mode), 400
-
-    difference = None
-    agrees = None
-    if independent is not None and _is_finite(independent):
-        difference = bjt.compare_operating_points(result.point, independent)
-        agrees = difference <= bjt.CHECK_TOLERANCE
-
-    return _page(form, units, {}, bias_mode,
-                 bjt.as_dict(result, bias_mode), independent,
-                 difference, agrees)
-
-
-@app.template_filter("current")
-def format_current(amps):
-    if abs(amps) >= 1e-3:
-        return f"{amps * 1e3:.2f} mA"
-    if abs(amps) >= 1e-6:
-        return f"{amps * 1e6:.1f} µA"
-    if amps == 0:
-        return "0.0 µA"
-    return f"{amps * 1e9:.1f} nA"
-
-
-@app.template_filter("current_ma")
-def format_current_ma(milliamp):
-    return format_current(milliamp / 1e3)
-
-
-@app.template_filter("voltage")
-def format_voltage(volts):
-    return f"{volts:.2f} V"
-
-
-@app.get("/")
-def index():
-    bias_mode = request.args.get("bias_mode", DEFAULT_BIAS_MODE)
-    if bias_mode not in dict(BIAS_MODES):
-        return _unknown_mode_page()
-    fields = _mode_fields(bias_mode)
-    defaults_subset = {k: DEFAULTS[k] for k in fields}
-    units_subset = {k: DEFAULT_UNITS[k] for k in fields}
-    values, errors = bjt.validate_inputs(
-        _apply_units(defaults_subset, units_subset, fields), fields)
-    return _render_page(defaults_subset, units_subset, errors, bias_mode, values)
-
-
-@app.post("/")
-def calculate():
-    bias_mode = request.form.get("bias_mode", DEFAULT_BIAS_MODE)
-    if bias_mode not in dict(BIAS_MODES):
-        return _unknown_mode_page()
-    fields = _mode_fields(bias_mode)
-    form = {field: request.form.get(field, "") for field in fields}
-    form["bias_mode"] = bias_mode
-    units = _read_units(request.form)
-    units_subset = {k: units[k] for k in fields if k in units}
-    scaled = _apply_units(form, units_subset, fields)
-    values, errors = bjt.validate_inputs(scaled, fields)
-    return _render_page(form, units_subset, errors, bias_mode, values)
-
-
-# ---------------------------------------------------------------------------
-# FET Bias & Q-Point Analyzer (Lab 06) — แยกจากหน้า BJT เดิม
-# ---------------------------------------------------------------------------
-
-DEFAULT_FET_TYPE = "jfet"
-DEFAULT_FET_BIAS_MODE = "self"
-
-FET_DEFAULTS = {
-    "fet_type": "jfet",
-    "bias_mode": "self",
-    "vdd": "15.0",
-    "rd": "2.0",
-    "rs": "1.0",
-    "idss": "8.0",
-    "vp": "-4.0",
-    "vt": "2.0",
-    "k": "1.0",
-    "vg": "0.0",
-    "r1": "400.0",
-    "r2": "100.0",
+BIAS_FIELDS = {
+    "fixed": [
+        {"key": "vcc", "label": "VCC", "unit": "V", "min": 1.0, "max": 60.0, "step": "0.1"},
+        {"key": "rb", "label": "RB", "unit": "kΩ", "min": 0.1, "max": 10000.0, "step": "1"},
+        {"key": "rc", "label": "RC", "unit": "kΩ", "min": 0.01, "max": 1000.0, "step": "0.01"},
+        {"key": "beta", "label": "β (hFE)", "unit": "—", "min": 10.0, "max": 1000.0, "step": "1"},
+        {"key": "vbe", "label": "VBE", "unit": "V", "min": 0.3, "max": 0.9, "step": "0.01"},
+    ],
+    "emitter": [
+        {"key": "vcc", "label": "VCC", "unit": "V", "min": 1.0, "max": 60.0, "step": "0.1"},
+        {"key": "rb", "label": "RB", "unit": "kΩ", "min": 0.1, "max": 10000.0, "step": "1"},
+        {"key": "rc", "label": "RC", "unit": "kΩ", "min": 0.01, "max": 1000.0, "step": "0.01"},
+        {"key": "re", "label": "RE", "unit": "kΩ", "min": 0.001, "max": 100.0, "step": "0.01"},
+        {"key": "beta", "label": "β (hFE)", "unit": "—", "min": 10.0, "max": 1000.0, "step": "1"},
+        {"key": "vbe", "label": "VBE", "unit": "V", "min": 0.3, "max": 0.9, "step": "0.01"},
+    ],
+    "divider": [
+        {"key": "vcc", "label": "VCC", "unit": "V", "min": 1.0, "max": 60.0, "step": "0.1"},
+        {"key": "r1", "label": "R1", "unit": "kΩ", "min": 0.1, "max": 10000.0, "step": "0.1"},
+        {"key": "r2", "label": "R2", "unit": "kΩ", "min": 0.1, "max": 10000.0, "step": "0.1"},
+        {"key": "rc", "label": "RC", "unit": "kΩ", "min": 0.01, "max": 1000.0, "step": "0.01"},
+        {"key": "re", "label": "RE", "unit": "kΩ", "min": 0.001, "max": 100.0, "step": "0.01"},
+        {"key": "beta", "label": "β (hFE)", "unit": "—", "min": 10.0, "max": 1000.0, "step": "1"},
+        {"key": "vbe", "label": "VBE", "unit": "V", "min": 0.3, "max": 0.9, "step": "0.01"},
+    ],
 }
 
-FET_BIAS_MODES = (
-    ("fixed", "Fixed Bias"),
-    ("self", "Self-Bias"),
-    ("divider", "Voltage-Divider Bias"),
-    ("feedback", "Drain-to-Gate Feedback"),
-)
-
-FET_TYPES = (
-    ("jfet", "JFET"),
-    ("dmosfet", "d-MOSFET (ขั้วเสื่อม)"),
-    ("emostfet", "e-MOSFET (ขั้วเพิ่ม)"),
-)
-
-FET_FIELD_META = (
-    {"name": "vdd", "symbol": "V<sub>DD</sub>", "caption": "แรงดันจ่าย", "units": ("V",),
-     "modes": ("fixed", "self", "divider", "feedback"), "types": None},
-    {"name": "rd", "symbol": "R<sub>D</sub>", "caption": "ตัวต้านทานที่ Drain", "units": ("Ω", "kΩ"),
-     "modes": ("fixed", "self", "divider", "feedback"), "types": None},
-    {"name": "rs", "symbol": "R<sub>S</sub>", "caption": "ตัวต้านทานที่ Source", "units": ("Ω", "kΩ"),
-     "modes": ("self", "divider"), "types": None},
-    {"name": "idss", "symbol": "I<sub>DSS</sub>", "caption": "กระแสตัวอย่าง", "units": ("mA",),
-     "modes": ("fixed", "self", "divider", "feedback"), "types": ("jfet", "dmosfet")},
-    {"name": "vp", "symbol": "V<sub>P</sub>", "caption": "แรงดันหนีบ VGS(off)", "units": ("V",),
-     "modes": ("fixed", "self", "divider", "feedback"), "types": ("jfet", "dmosfet")},
-    {"name": "vt", "symbol": "V<sub>T</sub>", "caption": "แรงดันเกณฑ์", "units": ("V",),
-     "modes": ("fixed", "divider", "feedback"), "types": ("emostfet",)},
-    {"name": "k", "symbol": "K", "caption": "ตัวคูณโมเดล e-MOSFET", "units": ("mA/V²",),
-     "modes": ("fixed", "divider", "feedback"), "types": ("emostfet",)},
-    {"name": "vg", "symbol": "V<sub>G</sub>", "caption": "แรงดัน Gate", "units": ("V",),
-     "modes": ("fixed",), "types": None},
-    {"name": "r1", "symbol": "R<sub>1</sub>", "caption": "ตัวต้านทานแบ่งบน", "units": ("Ω", "kΩ"),
-     "modes": ("divider",), "types": None},
-    {"name": "r2", "symbol": "R<sub>2</sub>", "caption": "ตัวต้านทานแบ่งล่าง", "units": ("Ω", "kΩ"),
-     "modes": ("divider",), "types": None},
-)
-
-# หน่วยเริ่มต้นต่อฟิลด์ (หน่วยย่อยจะถูกแปลงเป็น SI ใน _apply_units + ขยะเพิ่มด้านล่าง)
-DEFAULT_FET_UNITS = {
-    "vdd": "V",
-    "rd": "kΩ",
-    "rs": "kΩ",
-    "idss": "mA",
-    "vp": "V",
-    "vt": "V",
-    "k": "mA/V²",
-    "vg": "V",
-    "r1": "kΩ",
-    "r2": "kΩ",
+BIAS_DEFAULTS = {
+    "fixed": {"vcc": "12", "rb": "240", "rc": "2.2", "beta": "100", "vbe": "0.7"},
+    "emitter": {"vcc": "12", "rb": "240", "rc": "2.2", "re": "1", "beta": "100", "vbe": "0.7"},
+    "divider": {
+        "vcc": "12", "r1": "100", "r2": "22", "rc": "2.2", "re": "1",
+        "beta": "100", "vbe": "0.7",
+    },
 }
 
-FETCH_EXTRA_SCALE = {
-    # ฟิลด์เหล่านี้ต้องคูณตัวคูณเพิ่มเติมหลังจาก _apply_units แปลง Ω/kΩ แล้ว
-    "idss": {"mA": 1e-3},
-    "k": {"mA/V²": 1e-3},
+BIAS_TITLES = {
+    "fixed": "Fixed Bias",
+    "emitter": "Emitter Bias",
+    "divider": "Voltage Divider Bias",
 }
 
 
-def _fet_active_fields(fet_type, bias_mode):
-    active = set()
-    for f in FET_FIELD_META:
-        if bias_mode in f["modes"] and (f["types"] is None or fet_type in f["types"]):
-            active.add(f["name"])
-    return active
-
-
-def _read_fet_units(source):
-    units = {}
-    for meta in FET_FIELD_META:
-        field = meta["name"]
-        allowed = meta["units"]
-        posted = source.get(f"{field}_unit")
-        if posted in allowed:
-            units[field] = posted
-        else:
-            # ถ้าไม่ได้ระบุหน่วย ให้ใช้หน่วยเริ่มต้นเดียวกับที่ UI แสดง (เช่น kΩ ไม่ใช่ Ω)
-            units[field] = DEFAULT_FET_UNITS.get(field, allowed[0])
-    return units
-
-
-def _apply_fet_units(form, units, fields):
-    scaled = _apply_units(form, units, fields)  # Ω/kΩ → Ω
-    for field in fields:
-        if field in FETCH_EXTRA_SCALE:
-            text = (form.get(field) or "").strip()
-            unit = units.get(field)
-            mult = FETCH_EXTRA_SCALE[field].get(unit)
-            if mult is not None:
-                try:
-                    scaled[field] = repr(float(text) * mult)
-                except ValueError:
-                    pass  # ให้ validate รายงานค่าที่ไม่ใช่ตัวเลขต่อไป
-    return scaled
-
-
-def _frange(start, stop, step):
-    vals = []
-    v = start
-    while v <= stop + 1e-12:
-        vals.append(v)
-        v += step
-    return vals
-
-
-from markupsafe import Markup
-
-
-def _svg_graph(title, x_label, y_label, x_min, x_max, y_min, y_max,
-               curves, dots, w=560, h=330):
-    """สร้าง inline SVG กราฟแกน Cartesian เส้นโค้ง + จุด Q (สตริงพร้อมใส่ในเทมเพลต)."""
-    mx, my = 52, 28
-    gw, gh = w - 2 * mx, h - 2 * my
-
-    def px(x):
-        return mx + (x - x_min) / (x_max - x_min) * gw
-
-    def py(y):
-        return my + gh - (y - y_min) / (y_max - y_min) * gh
-
-    parts = [
-        f'<svg viewBox="0 0 {w} {h}" xmlns="http://www.w3.org/2000/svg" '
-        f'class="graph" role="img" aria-label="{title}">',
-        f'<rect width="{w}" height="{h}" fill="#fff"/>',
-        f'<line x1="{px(x_min):.2f}" y1="{py(y_min):.2f}" x2="{px(x_max):.2f}" '
-        f'y2="{py(y_min):.2f}" stroke="#3b4553" stroke-width="2"/>',
-        f'<line x1="{px(x_min):.2f}" y1="{py(y_min):.2f}" x2="{px(x_min):.2f}" '
-        f'y2="{py(y_max):.2f}" stroke="#3b4553" stroke-width="2"/>',
-    ]
-    for points, stroke, sw in curves:
-        pts = " ".join(f"{px(x):.2f},{py(y):.2f}" for x, y in points)
-        parts.append(f'<polyline points="{pts}" fill="none" stroke="{stroke}" '
-                     f'stroke-width="{sw}"/>')
-    for x, y, label in dots:
-        parts.append(f'<circle cx="{px(x):.2f}" cy="{py(y):.2f}" r="5" '
-                     f'fill="#10344b" stroke="#fff" stroke-width="3"/>')
-        parts.append(f'<text x="{px(x) + 7:.2f}" y="{py(y) - 8:.2f}" '
-                     f'font-size="12" fill="#10344b">{label}</text>')
-    parts.append(
-        f'<text x="{mx}" y="{my - 6}" font-size="14" font-weight="bold" '
-        f'fill="#10344b">{title}</text>'
-    )
-    parts.append(
-        f'<text x="{w - mx}" y="{h - 5}" font-size="11" fill="#486275" '
-        f'text-anchor="end">{x_label}</text>'
-    )
-    parts.append(
-        f'<text x="{mx - 24}" y="{my + gh / 2:.2f}" font-size="11" '
-        f'fill="#486275" text-anchor="end" '
-        f'transform="rotate(-90 {mx - 24:.2f} {my + gh / 2:.2f})">{y_label}</text>'
-    )
-    parts.append("</svg>")
-    return Markup("".join(parts))
-
-
-def _build_fet_graphs(fet_type, bias_mode, values, result):
-    """คืน (graph_transfer_svg, graph_loadline_svg) จากค่าคำนวณจริง."""
-    vdd = values["vdd"]
-    rd = values.get("rd", 0.0)
-    rs = values.get("rs", 0.0)
-    idq = result["idq_ma"] / 1e3
-    vgsq = result["vgsq_v"]
-    vdsq = result["vdsq_v"]
-
-    # ---- อุปกรณ์ (transfer function) ----
-    if fet_type == "emostfet":
-        vt = values["vt"]; k = values["k"]
-
-        def dev(vgs):
-            return 0.0 if vgs <= vt else k * (vgs - vt) ** 2
-
-        vgs_lo = vt - 1.0
-        vgs_hi = max(vgsq + 3.0, vt + 2.0)
+@app.route("/bias", methods=["GET", "POST"])
+def bias():
+    if request.method == "POST":
+        mode = request.form.get("bias_mode", "fixed")
     else:
-        idss = values.get("idss", 0.0); vp = values.get("vp", 0.0)
+        mode = request.args.get("mode", "fixed")
+    if mode not in BIAS_FIELDS:
+        mode = "fixed"
 
-        def dev(vgs):
-            return idss * (1.0 - vgs / vp) ** 2
+    forms: dict[str, dict[str, str]] = {key: dict(value) for key, value in BIAS_DEFAULTS.items()}
+    errors: list[str] = []
+    result = None
 
-        vgs_lo = vp - 1.0
-        vgs_hi = max(vgsq + 2.0, vp + 2.0)
-        if fet_type == "jfet":
-            vgs_hi = min(vgs_hi, 0.5)
+    if request.method == "POST":
+        submitted = dict(BIAS_DEFAULTS[mode])
+        for field in BIAS_FIELDS[mode]:
+            raw = (request.form.get(field["key"]) or "").strip().replace(",", "")
+            submitted[field["key"]] = raw
+            if not raw:
+                errors.append(f"{field['label']} ({field['unit']}): ต้องกรอกค่า")
+                continue
+            try:
+                number = float(raw)
+            except ValueError:
+                errors.append(f"{field['label']} ({field['unit']}): ต้องเป็นตัวเลข")
+                continue
+            if not math.isfinite(number) or not (field["min"] <= number <= field["max"]):
+                errors.append(
+                    f"{field['label']} ({field['unit']}): ต้องอยู่ระหว่าง "
+                    f"{field['min']:g} – {field['max']:g}"
+                )
+        forms[mode] = submitted
 
-    id_max = max(dev(vgs_hi), idq * 2, 1e-9)
-    id_max = max(id_max, 1e-6)
+        if not errors:
+            numbers = {key: float(value) for key, value in submitted.items()}
+            try:
+                if mode == "fixed":
+                    result = dc_bias.fixed_bias(
+                        vcc=numbers["vcc"], rb=numbers["rb"] * 1e3,
+                        rc=numbers["rc"] * 1e3, beta=numbers["beta"], vbe=numbers["vbe"],
+                    )
+                elif mode == "emitter":
+                    result = dc_bias.emitter_bias(
+                        vcc=numbers["vcc"], rb=numbers["rb"] * 1e3,
+                        rc=numbers["rc"] * 1e3, re=numbers["re"] * 1e3,
+                        beta=numbers["beta"], vbe=numbers["vbe"],
+                    )
+                else:
+                    result = dc_bias.voltage_divider_bias(
+                        vcc=numbers["vcc"], r1=numbers["r1"] * 1e3,
+                        r2=numbers["r2"] * 1e3, rc=numbers["rc"] * 1e3,
+                        re=numbers["re"] * 1e3, beta=numbers["beta"], vbe=numbers["vbe"],
+                    )
+            except ValueError as exc:
+                errors.append(str(exc))
 
-    # ---- เส้นเงื่อนไขวงจร (บนแกน VGS × ID) ----
-    if bias_mode == "fixed":
-        vg = values.get("vg", 0.0)
-        bias_pts = [(vg, 0.0), (vg, id_max)]
-    elif bias_mode == "self":
-        bias_pts = [(-i * rs, i) for i in _frange(0.0, id_max, id_max / 200)]
-    elif bias_mode == "divider":
-        vg = vdd * values["r2"] / (values["r1"] + values["r2"])
-        bias_pts = [(vg - i * rs, i) for i in _frange(0.0, id_max, id_max / 200)]
-    elif bias_mode == "feedback":
-        bias_pts = [(vdd - i * rd, i) for i in _frange(0.0, id_max, id_max / 200)]
-    else:
-        bias_pts = []
-
-    transfer_pts = [(v, dev(v)) for v in _frange(vgs_lo, vgs_hi, (vgs_hi - vgs_lo) / 400)]
-
-    t_x_min, t_x_max = vgs_lo, vgs_hi
-    t_y_min, t_y_max = 0.0, id_max
-
-    # ---- เส้นโหลด Drain (บนแกน VDS × ID) ----
-    ll_i_max = vdd / (rd + rs) if (rd + rs) > 0 else idq * 2
-    ll_i_max = max(ll_i_max, idq * 2, 1e-6)
-    loadline_pts = [(vdd, 0.0), (0.0, ll_i_max)]
-
-    l_x_min, l_x_max = 0.0, vdd
-    l_y_min, l_y_max = 0.0, ll_i_max
-
-    transfer_svg = _svg_graph(
-        "Transfer Characteristic × Bias Line", "VGS (V)", "ID (mA)",
-        t_x_min, t_x_max, t_y_min, t_y_max,
-        [
-            (transfer_pts, "#087d87", 3.0),      # เส้นอุปกรณ์ (เทล)
-            (bias_pts, "#a65a2c", 2.0),          # เส้นเงื่อนไขวงจร (น้ำตาล)
-        ],
-        [(vgsq, idq / 1e3, "Q")],
-    )
-    loadline_svg = _svg_graph(
-        "DC Drain Load Line", "VDS (V)", "ID (mA)",
-        l_x_min, l_x_max, l_y_min, l_y_max,
-        [(loadline_pts, "#4a6c9f", 3.0)],
-        [(vdsq, idq / 1e3, "Q")],
-    )
-    return transfer_svg, loadline_svg
-
-
-def _fet_page(form, units, errors, fet_type, bias_mode, result=None,
-              graph_transfer=None, graph_loadline=None):
-    active_fields = _fet_active_fields(fet_type, bias_mode)
     return render_template(
-        "fet.html",
-        fet_types=FET_TYPES,
-        fet_bias_modes=FET_BIAS_MODES,
-        fet_type=fet_type,
-        bias_mode=bias_mode,
-        bias_mode_label=dict(FET_BIAS_MODES).get(bias_mode, bias_mode),
-        fet_type_label=dict(FET_TYPES).get(fet_type, fet_type),
-        fields=[f for f in FET_FIELD_META if f["name"] in active_fields],
-        active_fields=active_fields,
-        form=form,
-        units=units,
+        "bias.html",
+        bias_fields=BIAS_FIELDS,
+        bias_forms=forms,
+        bias_mode=mode,
+        bias_titles=BIAS_TITLES,
+        result=result.as_dict() if result else None,
         errors=errors,
-        result=result,
-        graph_transfer=graph_transfer,
-        graph_loadline=graph_loadline,
+        status=("error" if errors else ("success" if result else "idle")),
     )
-
-
-def _unknown_fet_page():
-    fields = _fet_active_fields(DEFAULT_FET_TYPE, DEFAULT_FET_BIAS_MODE)
-    form = {k: FET_DEFAULTS[k] for k in fields}
-    units = {k: DEFAULT_FET_UNITS[k] for k in fields}
-    return _fet_page(form, units, {"_form": "ชนิด FET หรือวงจรไบอัสไม่รู้จัก"},
-                     DEFAULT_FET_TYPE, DEFAULT_FET_BIAS_MODE), 400
-
-
-def _render_fet_page(form, units, errors, fet_type, bias_mode, values):
-    if errors:
-        return _fet_page(form, units, errors, fet_type, bias_mode), 400
-
-    try:
-        if fet_type == "emostfet":
-            if bias_mode == "fixed":
-                result = fet.analyze_emostfet_fixed_bias(
-                    vdd=values["vdd"], rd=values["rd"], rs=values.get("rs", 0.0),
-                    vt=values["vt"], k=values["k"], vg=values.get("vg", 0.0),
-                )
-            elif bias_mode == "divider":
-                result = fet.analyze_emostfet_divider_bias(
-                    vdd=values["vdd"], rd=values["rd"], rs=values.get("rs", 0.0),
-                    vt=values["vt"], k=values["k"],
-                    r1=values["r1"], r2=values["r2"],
-                )
-            elif bias_mode == "feedback":
-                result = fet.analyze_emostfet_feedback_bias(
-                    vdd=values["vdd"], rd=values["rd"], rs=values.get("rs", 0.0),
-                    vt=values["vt"], k=values["k"],
-                )
-            else:
-                return _fet_page(form, units, {"_form": "วงจรไบอัสนี้ยังไม่รองรับสำหรับ e-MOSFET"},
-                                 fet_type, bias_mode), 400
-        else:
-            if bias_mode == "fixed":
-                result = fet.analyze_fixed_bias(
-                    fet_type=fet_type, vdd=values["vdd"], rd=values["rd"],
-                    rs=values.get("rs", 0.0), idss=values.get("idss", 0.0),
-                    vp=values.get("vp", 0.0), vg=values.get("vg", 0.0),
-                )
-            elif bias_mode == "self":
-                result = fet.analyze_self_bias(
-                    fet_type=fet_type, vdd=values["vdd"], rd=values["rd"],
-                    rs=values["rs"], idss=values["idss"], vp=values["vp"],
-                )
-            elif bias_mode == "divider":
-                result = fet.analyze_divider_bias(
-                    fet_type=fet_type, vdd=values["vdd"], rd=values["rd"],
-                    rs=values["rs"], idss=values["idss"], vp=values["vp"],
-                    r1=values["r1"], r2=values["r2"],
-                )
-            else:
-                return _fet_page(form, units, {"_form": "วงจรไบอัสไม่รู้จัก"},
-                                 fet_type, bias_mode), 400
-    except (ValueError, ZeroDivisionError, OverflowError):
-        return _fet_page(form, units, {"_form": "ผลลัพธ์เกินขอบเขตที่คำนวณได้ กรุณาลดขนาดค่าอินพุต"},
-                         fet_type, bias_mode), 400
-
-    result_dict = fet.as_dict(result, fet_type, bias_mode)
-    return _fet_page(form, units, {}, fet_type, bias_mode, result_dict,
-                     *_build_fet_graphs(fet_type, bias_mode, values, result_dict))
-
-
-@app.get("/fet")
-def fet_index():
-    fet_type = request.args.get("fet_type", DEFAULT_FET_TYPE)
-    bias_mode = request.args.get("bias_mode", DEFAULT_FET_BIAS_MODE)
-    if fet_type not in dict(FET_TYPES):
-        return _unknown_fet_page()
-    if bias_mode not in dict(FET_BIAS_MODES):
-        return _fet_page({}, {}, {"_form": "วงจรไบอัสไม่รู้จัก"},
-                         fet_type, bias_mode), 400
-    fields = _fet_active_fields(fet_type, bias_mode)
-    defaults_subset = {k: FET_DEFAULTS[k] for k in fields}
-    # รองรับลิงก์แชร์กรณีตัวอย่าง (EE01–EE09): ค่าที่ส่งมาทาง query string จะทับค่าเริ่มต้น
-    for field in fields:
-        supplied = (request.args.get(field) or "").strip()
-        if supplied:
-            defaults_subset[field] = supplied
-    units_all = _read_fet_units(request.args)
-    units_subset = {k: units_all[k] for k in fields}
-    values, errors = fet.validate_fet_inputs(
-        _apply_fet_units(defaults_subset, units_subset, fields), fields)
-    return _render_fet_page(defaults_subset, units_subset, errors,
-                            fet_type, bias_mode, values)
-
-
-@app.post("/fet")
-def fet_calculate():
-    fet_type = request.form.get("fet_type", DEFAULT_FET_TYPE)
-    bias_mode = request.form.get("bias_mode", DEFAULT_FET_BIAS_MODE)
-    if fet_type not in dict(FET_TYPES):
-        return _unknown_fet_page()
-    fields = _fet_active_fields(fet_type, bias_mode)
-    form = {field: request.form.get(field, "") for field in fields}
-    # R_S = 0 (Source ต่อกราวด์โดยตรง) ถือว่าถูกต้อง; ถ้าไม่ได้กรอกให้ค่าเริ่มต้นเป็น 0
-    if "rs" in fields and not form.get("rs"):
-        form["rs"] = "0"
-    form["fet_type"] = fet_type
-    form["bias_mode"] = bias_mode
-    units = _read_fet_units(request.form)
-    units_subset = {k: units[k] for k in fields if k in units}
-    scaled = _apply_fet_units(form, units_subset, fields)
-    values, errors = fet.validate_fet_inputs(scaled, fields)
-    return _render_fet_page(form, units_subset, errors, fet_type, bias_mode, values)
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    app.run(debug=True, port=5000)

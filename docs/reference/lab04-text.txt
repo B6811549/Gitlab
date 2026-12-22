@@ -1,0 +1,259 @@
+ 
+ ENG29 2121 · Lab 04 — BJT Amplifier Simulator v1 
+ ENG29 2121 · COMPUTER PROGRAMMING FOR ELECTRICAL ENGINEERS
+ Lab 04 · BJT Amplifier Simulator v1 Integrate ngspice · Visualize DC/AC/Transient · Polish & Verify UI 
+ ต่อยอด Flask Web App จาก Lab 3 ให้เป็นโปรแกรมจำลอง Common-Emitter Transistor Amplifier รุ่นแรกที่แสดง DC operating point, AC frequency response และสัญญาณตามเวลา พร้อมตรวจผลผ่านเบราว์เซอร์จริงและปรับหน้าจอด้วย Impeccable Skill
+ ภาคเรียน 2/2569 · วิศวกรรมไฟฟ้าปีที่ 2 · Lab 180 นาที · OpenCode + Superpowers + ngspice + Impeccable + Playwright MCP
+ เป้าหมาย หน้าจอเป้าหมาย สถาปัตยกรรม Simulation Flow เตรียมเครื่อง กิจกรรม 180 นาที โมเดลวงจร พัฒนา Impeccable Browser Test ส่งงาน 
+ 01 / GOAL & SCOPE
+ จาก Bias Calculator สู่ BJT CE Amplifier Simulator ที่ทำงานจริง
+ สิ่งที่คงไว้จาก Lab 3 เว็บ Flask เดิม เลือก DC Bias ทั้ง Fixed, Emitter และ Voltage Divider ได้ พร้อมการตรวจอินพุตและผลคำนวณแบบประมาณจาก Python
+ สิ่งที่เพิ่มใน Lab 4 โหมดจำลอง SPICE สำหรับ CE Voltage Divider อ้างอิงหนึ่งวงจร ทำ DC (.op), AC (.ac), Transient (.tran) และกราฟที่มาจากการรันจริง
+ Definition of Done ของ Lab 4: เมื่อจบคาบ นักศึกษาสามารถเปิด Flask App ใน Browser เลือก Voltage Divider CE, ปรับค่าชิ้นส่วน/สัญญาณ, รัน DC/AC/Transient ผ่าน ngspice, เห็นตัวเลขและกราฟจริง ตรวจที่มาของผล และ Push Repository ที่เพื่อนนำไปรันซ้ำได้ โดยยังไม่ทำให้ DC Bias ทั้งสามโหมดของ Lab 3 เสีย
+ ไม่อยู่ในขอบเขตบังคับ: Drag-and-drop circuit editor, การต่อวงจรอิสระ, จำลอง AC ของทุก Bias Mode, FET, การพัฒนา SPICE Solver เอง, ภาพกระแส/แรงดันเคลื่อนไหวบนวงจร, การทำฟิสิกส์ของ Saturation/Cutoff ด้วยสมการประมาณแทน SPICE และการ deploy ให้ผู้ใช้ภายนอก
+ AI เป็นผู้ช่วยสร้างโค้ดและจัดรูปแบบ ส่วน นักศึกษาเป็นผู้กำหนดขอบเขต ตรวจสมการ/หน่วย ตรวจผลจำลอง และอนุมัติการเปลี่ยนแปลง ไม่ต้องเขียน unittest หรือ Playwright Script ด้วยตนเองใน Lab นี้
+ 02 / SCREEN TARGET
+ ภาพหน้าจอเป้าหมาย: Simulator รุ่นแรก
+ ใช้ภาพแนวคิดนี้เพื่อสื่อหน้าที่ของแต่ละพื้นที่บนหน้าจอ ไม่กำหนดให้ทุกทีมทำ Layout เหมือนกัน แนะนำให้การอ่านวงจรและกราฟสำคัญกว่าการเพิ่ม Effects หรือ Animation
+ VCC 12 V RC 2.2 kΩ 
+ R1 100 kΩ R2 22 kΩ 
+ RE 1 kΩ RL 10 kΩ 
+ Source 10 mV · 1 kHz 
+ Run Simulation 
+ Simulation & Plots 
+ DC 
+ AC 
+ Transient 
+ Bode response (illustrative) 
+ Input / Output waveforms (illustrative) 
+ Vin (teal) / Vout (orange) · Time (ms) 
+ Engineering Results 
+ DC Operating Point 
+ VB · VE · VC · VCE 
+ AC Frequency Response 
+ Gain / Phase / Frequency 
+ Transient Response 
+ Vin / Vout / Time 
+ Engine: ngspice 
+ Run status + model + units 
+ ภาพที่ 1 · Wireframe สำหรับวางตำแหน่งฟังก์ชัน ภาพวงจรด้านซ้ายเป็น CE Voltage Divider (NPN Q1, R1/R2/RC/RE, Cin/Cout, RL และกราวด์ร่วม) ที่ต่อสายครบตามหลักการ; รูปกราฟเป็นเพียงตัวอย่างหน้าจอ ไม่ใช่ผล ngspice จริง และต้องยึด Netlist ที่ตรวจสอบแล้วในการเขียนโปรแกรม
+ Final Project Vision — ภาพเป้าหมายปลายภาคจาก Lab 2
+ ภาพนี้แสดงแนวคิดของระบบจำลองวงจรขยาย Common-Emitter เมื่อพัฒนาต่อจนสมบูรณ์ มีตัวเลือก Fixed / Emitter / Voltage Divider Bias, Function Generator, การแสดงผล DC/AC, กราฟและ Overlay บนวงจร โดยใช้เป็น Guideline สำหรับภาพรวมของโครงงาน ไม่ใช่หน้าจอที่ต้องเลียนแบบทุกจุด
+ ภาพที่ 2 · Final Project Vision (นำมาจากใบงาน Lab 2) — เป็นภาพแนวทางการออกแบบ UI ไม่ใช่ Screenshot จากแอปที่รันเสร็จจริง และกราฟในภาพไม่ใช่หลักฐานผล ngspice
+ เป้าหมาย Lab 4 เทียบกับภาพสุดท้าย: ต้องมี DC Bias 3 โหมดจาก Lab 3 และเพิ่ม ngspice DC / AC / Transient สำหรับวงจร CE Voltage Divider อ้างอิงพร้อมกราฟที่คำนวณจริง; ส่วน Emitter Bypass ทุกแบบ, Animated Overlay และวงจร/ลูกเล่นที่อยู่นอกขอบเขตยังเป็น งานต่อยอด 
+ ความสามารถจำเป็น: ฟอร์มแสดงหน่วยชัด, เลือก Analysis Mode, แสดงสถานะ Running/Success/Error, กราฟมีแกนและหน่วย, มีป้าย ngspice เมื่อใช้ Simulation Engine จริง และแยกผล Analytical จากผล SPICE ไม่ให้สับสน
+ 03 / SYSTEM ARCHITECTURE
+ ทำไมต้องแยก Flask, ngspice และผลเปรียบเทียบ?
+ Architecture Delta: จาก Lab 3 สู่ Lab 4
+ เริ่มจากโครงสร้างเดิมของ Lab 3 โดย รักษาโมดูล dc_bias.py และเส้นทาง Analytical DC Bias ทั้งสามแบบไว้ แล้วขยาย app.py และส่วนแสดงผล เพื่อเชื่อม spice_engine.py กับ ngspice เฉพาะการจำลอง CE Voltage Divider v1
+ ภาพที่ 3 · Architecture Delta จาก Lab 3 → Lab 4 — คง dc_bias.py และฟอร์มเดิม เพิ่มเส้นทาง SPICE เฉพาะส่วนที่จำเป็น; อ่านภาพเปรียบเทียบ Lab 2 → Lab 3 ในใบงาน Lab 3 แล้วจึงดูภาพนี้เพื่อเห็นพัฒนาการของระบบต่อเนื่องกัน
+ สถาปัตยกรรมของระบบ Lab 4 เมื่อเชื่อมแล้ว
+ ภาพที่ 4 · Architecture Diagram จาก diagram-design แบบ doc-wide: เส้นทึบคือเส้นทางโปรแกรม เส้นประคือการตรวจสอบ/อ้างอิง; โครงนี้เป็นแนวทางให้ AI นำไปผสานกับโค้ดจริงของแต่ละกลุ่ม
+ ngspice เป็น โปรแกรมภายนอก ไม่ใช่ Python Package ที่ติดตั้งด้วย pip แล้วจบ; Flask เรียกผ่าน subprocess และอ่านผลที่ Engine เขียนออกมา ระบบจึงต้องตรวจการมีอยู่ของ ngspice, ข้อผิดพลาด, timeout และความถูกต้องของไฟล์ผลเสมอ
+ Simulation Workflow · Browser → Flask → ngspice → Results
+ แผนภาพนี้ขยายจาก Architecture Diagram โดยแสดง Analysis Mode ที่แยกเป็น DC, AC และ Transient ก่อนรวมกลับเข้าที่ spice_engine.py เดียวกัน ผลที่ได้ต้องผ่าน Parser พร้อมหน่วย และใช้ผลจาก dc_bias.py เป็นข้อมูลเปรียบเทียบเฉพาะกรณี DC ที่มีสมมติฐานสอดคล้องกัน
+ ภาพที่ 5 · Simulation Execution & Verification Flowchart — เรียงจาก Browser ไปยัง Flask → วิเคราะห์ .op/.ac/.tran → Adapter → ngspice → Parser → Results/Warnings และตรวจด้วย Playwright MCP; Impeccable ดูแลการ Review/Polish ของ UI
+ ดู Mermaid Source ของ Flowchart (ใช้แก้ไขหรือศึกษาโครงสร้างผังงาน) 
+ flowchart TD
+ A["Browser UI<br/>Circuit, Inputs, Source"] --> B["Flask app.py"]
+ B --> C{"Analysis Mode"}
+ C --> D["DC / .op"]
+ C --> E["AC / .ac"]
+ C --> F["Transient / .tran"]
+ D --> G["Verified ngspice Adapter"]
+ E --> G
+ F --> G
+ G --> H["ngspice"]
+ H --> I["Parse Results + Units"]
+ I --> J["Results + Graphs"]
+ K["dc_bias.py<br/>Lab 3 Reference"] --> L["Compare + Warnings"]
+ I --> L
+ J --> M["Playwright MCP<br/>Browser Acceptance"]
+ L --> M
+ N["Impeccable Skill<br/>UI Review & Polish"] --> A
+ style H fill:#dcecf8,stroke:#4587ad,color:#183954
+ style M fill:#dff3ed,stroke:#33927b,color:#175344
+ style N fill:#f8eddc,stroke:#ad863e,color:#604a23 
+ โครงสร้างไฟล์ต่อยอดจาก Lab 3
+ transistor-simulator/
+├── app.py # Flask routes + request validation
+├── dc_bias.py # Existing analytical DC calculations (Lab 3)
+├── spice_engine.py # Starter adapter: netlist/run/parse (extend or reuse)
+├── templates/index.html # Shared form + analysis selection + results
+├── static/style.css # UI design (Impeccable refinement)
+├── static/app.js # Optional: mode switching / chart controls
+├── requirements.txt # Flask + plotting dependency if actually used
+├── README.md # Setup + run + tested environment
+├── AGENTS.md # Rules for AI and engineering provenance
+├── tests/ # Keep existing Lab 2/3 tests; agent may add checks
+└── docs/
+ ├── validation.md # Comparison against ngspice output + browser log
+ └── captures/ # Optional screenshots from real browser 
+ สามารถใช้ชื่อไฟล์ที่มีอยู่แล้วได้ ไม่จำเป็นต้องสร้างทุกไฟล์ตามตัวอย่าง หากมีฟังก์ชันเทียบเท่าอยู่แล้วให้ใช้ของเดิมตามหลัก reuse before rebuild 
+ 04 / SETUP & STARTER
+ ตรวจเครื่องมือและ Starter Kit ก่อนเริ่มงาน
+ นักศึกษาใช้โปรเจกต์ GitHub จาก Lab 3 ของตนเอง และรับ Instructor-verified Starter Kit สำหรับการเรียก ngspice (ถ้าผู้สอนแจก) โดยตรวจให้เข้าใจว่าจะรวมเข้ากับโค้ดเดิมอย่างไร ไม่ลบไฟล์หรือเขียนทับงานเดิมทันที
+ Tool ตรวจอะไร หมายเหตุ 
+ Git + GitHub git status Commit Lab 3 ควรพร้อม ก่อนเพิ่มงานใหม่ 
+ Python + Flask python --version และเปิดเว็บเดิม ใช้ Environment เดิม 
+ ngspice ngspice --version หรือ ngspice -v ระบบต้องเรียกได้จาก PATH ใน Environment ที่รัน Flask 
+ OpenCode + Superpowers Skill ใช้งานใน IDE ได้จริง ใช้สำหรับปรับแผนและพัฒนาแบบตรวจรับทีละส่วน 
+ Playwright MCP Browser Navigate / Snapshot ใช้งานได้ ใช้ Configuration และวิธีตรวจจาก Lab 3 
+ Impeccable OpenCode โหลด Skill impeccable ได้ ติดตั้ง/ตรวจจากขั้นตอนในหัวข้อ 08 
+ git status
+python --version
+ngspice --version
+python -m flask --app app run
+# เปิด URL ที่ Flask แจ้ง เช่น http://127.0.0.1:5000/ 
+ หาก Windows ใช้คำสั่งตรวจ ngspice ต่างจากตัวอย่าง ให้ค้นหา Executable จากตัวติดตั้งและตรวจว่าเรียกได้จาก Terminal ก่อน ถ้ารันไม่ได้ให้แก้ PATH หรือติดตั้งตามคู่มือระบบปฏิบัติการ ดู ngspice Downloads และ ngspice Documentation 
+ ก่อน Lab ผู้สอนควรเตรียม: วงจร CE อ้างอิงที่ตรวจแล้ว, BJT model, Starter Adapter ที่รัน .op/.ac/.tran สำเร็จในสภาพแวดล้อมจริง, ข้อมูลตัวอย่างที่มีแหล่งที่มา, คู่มือการติดตั้ง และวิธีสำรองเมื่อเครื่องมือติดตั้งไม่สำเร็จ ภาคปฏิบัตินี้สมมติว่า Starter พร้อม ไม่ใช่ให้ผู้เริ่มต้นสร้าง SPICE Parser จากศูนย์ใน 3 ชั่วโมง
+ 05 / THREE-HOUR LAB
+ กิจกรรม 180 นาที — ทุกช่วงมีชิ้นงานให้ตรวจได้
+ นาที Stage นักศึกษาทำอะไร หลักฐาน/Quality Gate 
+ 0–20 Baseline & Tool Check เปิด Flask เดิม ทวนผล A1–A5 ของ Lab 3, เช็ก ngspice, ตรวจ Starter Kit DC Bias เดิมรันได้ และ ngspice พร้อม 
+ 20–55 Integrate SPICE DC ให้ AI อ่านโครงเดิม เสนอแผนสั้น อนุมัติ แล้วเชื่อม .op จากวงจร CE อ้างอิง ngspice run สำเร็จและผล DC มาจาก Output จริง 
+ 55–105 AC + Transient ให้ AI ทำ .ac/.tran และส่งข้อมูลเป็นกราฟ; ตรวจชื่อแกน หน่วย Gain/Phase และ Vin/Vout กราฟที่เปลี่ยนเมื่อแก้ Input ไม่ใช่เส้นที่ hard-code 
+ 105–135 UI Refinement ติดตั้ง/เรียก Impeccable เพื่อ critique และ polish UI, ตรวจ Diff ก่อนรับ หน้าจออ่านค่า/หน่วย/สถานะได้ชัด Desktop + Mobile 
+ 135–165 Browser Acceptance ใช้ Playwright MCP ทดสอบกรณี B1–B8 กับเว็บจริง และแก้เฉพาะปัญหาที่พบ ตาราง PASS/FAIL/NOT RUN และ Screenshot/ผล Tool 
+ 165–180 Publish Evidence เก็บการตั้งค่าที่จำเป็นและผลใน README; ตรวจ Git diff แล้ว Commit/Push Repo URL + Commit SHA + การทดลองทำซ้ำ 
+ Lecture 1 ชั่วโมง (ก่อน Lab)
+ 15 นาที: External Process และ Python subprocess · 15 นาที: ความต่างของ .op/.ac/.tran และการอ่านผล · 15 นาที: Impeccable / UI quality · 15 นาที: Browser Acceptance + ความน่าเชื่อถือของ Simulation Output
+ หากกิจกรรมใดใช้เวลาเกินกำหนด ให้ลดงาน UI เพิ่มเติมก่อน ไม่ลดข้อกำหนดการใช้ผล SPICE จริงหรือการตรวจรับ ส่วนการทำงานครบทั้ง 3 Analysis ต้องพึ่ง Starter Kit ที่เตรียมไว้ล่วงหน้า
+ 06 / ELECTRICAL ENGINEERING MODEL
+ CE Voltage Divider Reference: อะไรคือ Input และ Output จริง?
+ DC Operating Point (.op) ใช้ VCC, R1, R2, RC, RE และ BJT model จากวงจรเดิม โดย Coupling Capacitors เปิดวงจรเมื่อวิเคราะห์ DC; อ่าน VB, VE, VC, VCE, IC ตามทิศอ้างอิงที่นิยามไว้
+ AC Small-signal (.ac) ใช้ AC excitation และวงจร Cin/Cout/RL แสดงอัตราขยายเชิงขนาด |Vout/Vin| และเฟสตามความถี่ ระบุว่าจุดวัด Vin คือจุดใด เพื่อไม่ให้คำนวณ Gain จากคนละตำแหน่ง
+ Transient (.tran) ใช้แหล่งสัญญาณ SIN ที่ตั้ง Amplitude และ Frequency วัด Vin/Vout กับเวลา; ตรวจการกลับเฟสและการเปลี่ยนตามอินพุต
+ Analytical Reference ผลเดิมจาก dc_bias.py เป็นการประมาณด้วย β และ VBE คงที่; ผลจาก ngspice เป็นอีกชุดหนึ่งที่ขึ้นกับ BJT model และสภาวะ ไม่บังคับให้ตัวเลขเท่ากันทุกหลัก
+ Baseline Reference ค่าตั้งต้นสำหรับการสาธิต ใช้เพื่ออะไร 
+ VCC / R1 / R2 12 V / 100 kΩ / 22 kΩ DC bias จาก Lab 2–3 
+ RC / RE / RL 2.2 kΩ / 1 kΩ / 10 kΩ โหลดตัวขยาย 
+ Cin / Cout 10 µF / 10 µF Input/Output coupling 
+ Source 10 mV peak / 1 kHz Transient input; เปลี่ยนค่าเพื่อดูพฤติกรรม 
+ BJT Model ใช้ Model ที่ Instructor Starter Kit ระบุชื่อและพารามิเตอร์ ให้รันซ้ำได้; ไม่เดาค่าเฉพาะรุ่น 
+ ตัวเลขเหล่านี้เป็น Input Fixture ไม่ใช่ผลคำนวณ/กราฟที่ยืนยันแล้ว ห้ามใส่ตัวเลข Gain, f L , f H หรือ Waveform สำเร็จรูปโดยอ้างว่าเป็นผล ngspice ก่อนรันจริง และห้ามเปรียบเทียบกับผล Analytical โดยไม่กล่าวถึงสมมติฐานของแต่ละโมเดล
+ สามารถใช้ Emitter Bypass Capacitor เป็นงานเพิ่มเติมได้ภายหลัง แต่ Baseline ไม่ต้องมี C E เพื่อไม่เพิ่มสาขาการวิเคราะห์หลายรูปแบบในเวลาเดียวกัน
+ 3 โหมดการวิเคราะห์ต้องแตกต่างกันจริง
+ Mode คำสั่งวิเคราะห์ ngspice ข้อมูลที่ต้องแสดง 
+ DC .op Operating point และสถานะวงจร 
+ AC .ac Frequency, Gain Magnitude/Phase (กำหนด reference ชัด) 
+ Transient .tran Time, Vin, Vout, amplitude และการกลับเฟส 
+ หมายเหตุ: การหาค่า Cutoff Frequency ต้องมีจุดอ้างอิง -3 dB และช่วง sweep ที่ครอบคลุมพอ หากกราฟไม่มีจุดตัด ให้ระบุ “not determined in sweep range” แทนการสร้างตัวเลขขึ้นเอง
+ 07 / BUILD WITH SUPERPOWERS
+ ให้ AI เชื่อมและสร้างระบบ แต่ผู้เรียนต้องตรวจผลจริง
+ Prompt เริ่มต้นสำหรับ OpenCode (ยึด Project เดิม ไม่สร้างใหม่)
+ Use Superpowers to extend my existing ENG29 2121 Flask BJT bias web app
+from Lab 3 into a minimal working Common-Emitter Amplifier Simulator v1.
+Preserve all three Lab 3 analytical DC bias modes and existing tests.
+Use the instructor-verified ngspice starter files if present; inspect them
+before editing. Do not replace the application or recreate its architecture.
+For one reference CE voltage-divider circuit, integrate real ngspice runs:
+ DC operating point (.op),
+ AC frequency response (.ac) with gain magnitude and phase,
+ transient simulation (.tran) with input/output waveforms.
+Expose amplitude and frequency inputs, show engineering units,
+and distinguish SPICE outputs from analytical reference values.
+Before coding, show a short integration plan identifying reused files,
+new functions, expected outputs and error paths. Wait for our approval.
+After approval, follow Superpowers execution and verification workflow.
+Never fabricate traces, hard-code success values or silently hide ngspice errors.
+Finish with a working local browser demo and GitHub commit. 
+ หลักการเขียนโปรแกรมที่ต้องอธิบายให้ได้
+ External Process: Python เรียกโปรแกรมอื่นอย่างไร? ให้ AI แสดงโค้ด subprocess.run ที่รับ Argument เป็น List, ไม่ใช้ shell=True , กำหนด timeout และแยก Working Directory สำหรับแต่ละรอบ
+ Input Validation: ตรวจความเป็นตัวเลข หน่วย ช่วงบวก และข้อจำกัดด้านเวลา/ความถี่ก่อนสร้าง Netlist; ไม่ให้ข้อความจากฟอร์มเข้า Command/Solver โดยไม่ตรวจ
+ Result Parsing: บอกได้ว่าข้อมูลจาก ngspice อยู่ในไฟล์หรือ Log ใด และถูกแปลงเป็น Array/List ของตัวเลขพร้อมหน่วยอย่างไร
+ Separation of Concerns: app.py รับคำสั่ง, Engine Adapter ดูแล Solver, dc_bias.py เป็น Reference; Browser แสดงผลที่ได้รับ ไม่คำนวณแกนฟิสิกส์ใหม่
+ Error Handling: Solver ไม่พบ, Run Failed, Output ว่าง, Timeout หรือ Input ผิด ต้องไม่คืนกราฟเก่าพร้อมสถานะ Success
+ แนวทาง Batch Run ที่ควรรู้: การใช้ ngspice แบบ Batch สามารถรัน Netlist ที่มี Analysis Directive และบันทึก Output ได้ เช่น ngspice -b -o run.log -r run.raw circuit.cir โดยให้ Starter Kit กำหนดการสร้าง Netlist/อ่านไฟล์แต่ละ Analysis ให้ถูกต้อง ไม่ผสม .control ... .endc กับวิธี Batch นี้โดยไม่ตรวจเอกสาร/ทดสอบก่อน
+ หากใช้ Chart Library ให้เพิ่มเฉพาะเมื่อจำเป็นและบันทึก Dependency จริงใน README; กราฟที่เป็น SVG/Canvas/รูปที่ฝังใน HTML ใช้ได้ ตราบใดที่ได้ข้อมูลจากการรัน ngspice และ Browser แสดงจริง
+ 08 / UI SKILL
+ ติดตั้งและใช้ Impeccable กับ OpenCode เพื่อปรับหน้าจอให้พร้อมใช้งาน
+ Impeccable รองรับ OpenCode ตาม GitHub ของโครงการ และสามารถปรับหน้าจอที่มีอยู่แล้วด้วย critique → polish → audit โดยไม่ต้องออกแบบ App ใหม่ทั้งระบบ
+ ติดตั้งสำหรับโปรเจกต์นักศึกษา
+ # รันจากโฟลเดอร์ root ของ Flask Project ที่มี Git repository
+npx impeccable install
+# ในขั้นตอนติดตั้ง ให้เลือก OpenCode และ Project scope
+# ปิด/เปิด OpenCode Desktop หรือเริ่ม Session ใหม่ 
+ ถ้าเคยติดตั้งไว้แล้ว ให้ตรวจรายการ Skill ก่อน ไม่จำเป็นต้องติดตั้งซ้ำ เปิด OpenCode แล้วขอให้ Agent โหลด impeccable และอธิบายคำสั่ง critique กับ polish ที่ใช้ได้จริงก่อนเริ่มทำงาน หากคำสั่ง Slash /impeccable ไม่ปรากฏให้ใช้ Skill ผ่านข้อความสนทนาได้ ไม่ต้องเสียเวลาบังคับใช้ Slash Command
+ การติดตั้งผ่าน npx ต้องมี Node.js และอินเทอร์เน็ตครั้งแรก; หน้า HTML ของโปรแกรมนักศึกษาไม่จำเป็นต้องเปลี่ยนไปใช้ React/Vite หรือ framework ใหม่เพียงเพื่อใช้ Skill นี้
+ ใช้กับหน้าจอที่รันจริง ไม่ใช่จินตนาการจาก Source Code
+ Load the Impeccable skill.
+Critique the currently running BJT CE simulator at our local Flask URL.
+This is an engineering tool for EE students, not a marketing page.
+Preserve all working calculations, mode choices, plot data and units.
+Prioritize: clear input groups; readable graphs/legends; error states;
+responsive layout; visible engine status and result provenance.
+Show a brief design audit and the smallest useful improvement plan.
+After our approval, apply the polish only to UI-related files.
+Do not edit numerical formulas or replace real plots with placeholder art.
+Use Playwright MCP to inspect desktop (~1280 px) and mobile (~390 px).
+Report before/after screenshots and any issues still unresolved. 
+ ข้อควรตรวจ: วงจรและกราฟต้องมองเห็นชัดกว่า Decoration, ข้อความและหน่วยอ่านได้, ฟอร์มไม่บังคับค่าที่ไม่ใช้, มี Error State, การขยาย/ย่อหน้าจอไม่ตัดปุ่มและกราฟ และการแก้ CSS ไม่ทำให้การคำนวณหรือ Browser Tests เสีย
+ Unslop เป็นทางเลือก ไม่ใช่งานบังคับ: สามารถใช้ Skill จาก heydamir/unslop แทนเมื่อกลุ่มพร้อม แต่ไม่ต้องลง Skill สองตัวหรือทำสองรอบเพื่อรับคะแนนเพิ่ม
+ 09 / BROWSER ACCEPTANCE
+ ใช้ Playwright MCP ตรวจผล B1–B8 จากหน้าเว็บจริง
+ ใช้ Playwright MCP ที่เรียนใน Lab 3; OpenCode ต้องมองเห็น Tool และสามารถเปิด Flask localhost ได้จริงก่อนเริ่ม หากต่อไม่ได้ให้บันทึก NOT RUN พร้อมเหตุผล และใช้ Browser Tool อื่นหรือ Manual Verification ชั่วคราว โดยไม่อ้างว่าเป็นผล Playwright MCP
+ Case Action ใน Browser สิ่งที่ตรวจ / Expected Behavior หลักฐาน 
+ B1 · Regression เปิด Fixed / Emitter / Divider แล้วกรอกชุดค่าจาก Lab 3 ผลคำนวณเดิมตรงค่าอ้างอิงและสลับโหมดได้ ค่าที่อ่านจริง 
+ B2 · DC SPICE เลือกวงจร CE Reference แล้ว Run DC ผลแสดง VB/VE/VC/VCE/IC จาก ngspice output; ระบุ Model และ Run Status ข้อมูลที่แสดง + ngspice log 
+ B3 · Change RE เปลี่ยนค่า RE เพียงค่าเดียวแล้ว Run ซ้ำ Operating Point และ/หรือ Gain เปลี่ยนตามผลจำลอง ไม่ใช่ค่าเดิมที่ค้าง ผลก่อน/หลัง 
+ B4 · AC Run AC แล้วดูกราฟ Bode Frequency axis / Gain magnitude / Phase พร้อมหน่วยและค่าจาก Run จริง Chart + engine output 
+ B5 · Transient Run .tran ที่ 10 mV peak, 1 kHz เห็น Vin/Vout ตามเวลาที่เลือก มีป้ายเวลาและแรงดัน; สัญญาณกลับเฟสตามข้อสมมติของวงจร Screenshot + สรุปทิศทางเฟส 
+ B6 · Change Source เปลี่ยน Amplitude หรือ Frequency แล้ว Run ซ้ำ Waveform เปลี่ยนตามค่าที่ตั้ง ไม่ใช่กราฟที่ hard-code ภาพก่อน/หลัง 
+ B7 · Invalid / Fail ใส่ RE เป็น 0 หรือจำลอง Engine ไม่พร้อมตามที่ผู้สอนเตรียม แจ้ง Error ได้ ไม่ค้าง ไม่ส่งผลสำเร็จปลอม ข้อความที่เห็นจริง 
+ B8 · UI เปิด Desktop/Phone viewport และเปลี่ยนโหมด กราฟ/หน่วย/ปุ่มอ่านง่าย ไม่มีเนื้อหาสำคัญถูกตัด ภาพ 2 ขนาดจอ 
+ วิธีตรวจ: Navigate → Snapshot → Select/Fill → Click → Snapshot → Read Values → Compare → Screenshot ตรวจแบบเดียวกับ Lab 3 แต่เพิ่มการตรวจกราฟจาก ngspice output โดยไม่ถือว่า Screenshot เพียงอย่างเดียวพิสูจน์ค่าทางวิศวกรรมแล้ว
+ Use Playwright MCP to test our running Flask BJT CE Simulator v1.
+Run B1–B8 from the Lab 4 handout using real browser tools. For each case:
+1) Navigate to the current local app URL; inspect a fresh snapshot.
+2) Select analysis/bias mode and fill the exact case parameters.
+3) Submit the real form; inspect the updated page and its status.
+4) Compare against independently checked values or actual ngspice logs.
+5) Record expected, observed, units, PASS/FAIL/NOT RUN, and evidence.
+For B4/B5/B6 prove chart data comes from real simulation runs,
+not source-code constants or mock plots.
+For B8 capture desktop and mobile screenshots.
+Do not edit code until you have reported the first findings.
+Never claim a test PASS when the browser/tool did not execute. 
+ ถ้าไม่ผ่านการเรียก ngspice แต่ Flask ยังแสดงกราฟเดิมพร้อมข้อความ Success ถือว่า FAIL แม้หน้าจอจะดูดี การตรวจรับต้องให้ความสำคัญกับความถูกต้องมากกว่าความสวยงาม
+ บันทึกผลตรวจใน docs/validation.md
+ | Case | Method | Input | Expected/Reference | Observed | Evidence | Status |
+| B1 | ... | ... | ... | ... | ... | PASS/FAIL/NOT RUN |
+| B2 | ... | ... | ... | ... | ... | PASS/FAIL/NOT RUN |
+... 
+ ให้ระบุเวอร์ชัน ngspice และ BJT Model ที่ใช้จริง รวมทั้งสถานะที่ไม่ได้ทดสอบให้ตรงกับข้อเท็จจริง
+ 10 / SUBMISSION & ASSESSMENT
+ ส่งงานอะไร และ TA ตรวจอะไรบ้าง?
+ Submission Checklist
+ GitHub Repository URL และ Commit SHA สำหรับ Lab 4
+ Flask App ที่มี CE SPICE DC/AC/Transient และ DC Bias เดิมทั้ง 3 แบบ
+ README.md มีขั้นติดตั้ง ngspice/Python Dependencies, วิธีรัน Server และ Browser
+ docs/validation.md บันทึก B1–B8, วิธีตรวจ, ผลที่เห็นจริง, แหล่งอ้างอิง, ความคลาดเคลื่อนและข้อจำกัด
+ ภาพหน้าจอก่อน/หลัง UI หรือบันทึกการปรับด้วย Impeccable, พร้อม Screenshot กราฟจาก Browser จริง
+ บันทึก 3–5 บรรทัด: AI สร้าง/แก้ส่วนใด และนักศึกษาตรวจอะไรเอง
+ คำถามสั้นสำหรับตรวจรายบุคคล
+ โปรแกรม Python ส่งอะไรให้ ngspice และรับผลกลับมาอย่างไร?
+ เหตุใดกราฟ .ac และ .tran จึงไม่ใช่สิ่งเดียวกัน?
+ ถ้าเปลี่ยน Amplitude แต่กราฟไม่เปลี่ยน คุณจะตรวจข้อมูลตรงไหนก่อน?
+ Impeccable เปลี่ยนอะไรได้ และไม่ควรเปลี่ยนอะไร?
+ คุณรู้ได้อย่างไรว่า Bode Plot เป็นผลจำลองจริง ไม่ใช่ Mock Data?
+ Rubric (10 คะแนน) คะแนน เกณฑ์หลักฐาน 
+ ความต่อเนื่องจาก Lab 3 1 DC Bias 3 แบบยังทำงานและมีผล Regression 
+ การเชื่อม ngspice 3 SPICE .op สำเร็จ, adapter/error handling, อ่านผลจริงพร้อมแหล่งที่มา 
+ AC + Transient 2 Bode และ Waveform มีข้อมูลจริง แกนและหน่วยถูกต้อง ปรับ Source แล้วผลตอบสนอง 
+ UI และ Impeccable 2 ใช้ Skill ตรวจ/ปรับหน้าจอ มีหลักฐานก่อน/หลัง ไม่กระทบผลคำนวณ 
+ Browser Acceptance 1 บันทึก B1–B8 จากผลรันจริง หรือตรงไปตรงมาเมื่อ NOT RUN 
+ GitHub + Reproducibility 1 Commit, README, Steps to Run, หลักฐาน Validation 
+ อย่ารวม .venv/ , .env , API Key, token หรือไฟล์ Run ชั่วคราวที่ใหญ่เกินจำเป็นใน Git; ถ้าต้องเก็บผลจำลองที่ใช้ตรวจ ให้เก็บ Sample ที่เหมาะสมพร้อมข้อความบอกวิธีสร้างซ้ำ
+ การส่งงานที่ยอมรับได้: สามารถใช้ Layout ต่างกันและใช้ AI สร้างโค้ดได้ แต่ต้องสาธิตการจำลองที่ถูกต้องและอธิบายที่มาของผลได้ การแต่งหน้าจอไม่สามารถชดเชยการไม่มีการจำลองจริง
+ 11 / REFERENCES
+ คู่มือที่ใช้อ้างอิง
+ ngspice Documentation / User Manual และ ngspice Downloads — ตัวจำลอง SPICE และโหมดการรัน
+ ngspice Manual: Batch Mode — ตัวอย่างการรันแบบ Batch
+ Impeccable for coding agents — UI Critique, Polish และ Audit (รองรับ OpenCode)
+ Unslop — optional alternative UI skill — ใช้เป็นตัวเลือกแทน Impeccable
+ Superpowers — Brainstorm → Plan → Execute → Review
+ Playwright MCP — Browser Automation, Screenshots, Snapshots
+ Flask Official Docs — Routes, Templates, Error Handling
+ ENG29 2121 · Lab 04 Handout · Student-facing assignment · HTML/SVG ทั้งหมดอยู่ในไฟล์เดียวสำหรับ Moodle · โปรแกรมที่นักศึกษาสร้างจริงยังต้องเป็น Flask Multi-file Web App
+ 

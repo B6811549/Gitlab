@@ -1,407 +1,630 @@
-<!doctype html>
-<html lang="th">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Lab 03: BJT DC Bias Web App — ENG29 2121</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
-<div class="page">
+{% extends "base.html" %}
+{% block title %}Simulator · BJT CE Amplifier · Lab 04{% endblock %}
 
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
-             stroke-linecap="round" stroke-linejoin="round">
-          <rect x="7" y="7" width="10" height="10" rx="1.5"/>
-          <path d="M9 3v4M12 3v4M15 3v4M9 17v4M12 17v4M15 17v4
-                   M3 9h4M3 12h4M3 15h4M17 9h4M17 12h4M17 15h4"/>
-          <rect x="10" y="10" width="4" height="4" rx="0.6"/>
-        </svg>
-      </span>
-      <div>
-        <h1>Lab 03: BJT DC Bias Web App</h1>
-        <p>ENG29 2121 – Common Emitter (Fixed / Emitter / Voltage Divider)</p>
+{% set dc = results.get('dc') %}
+{% set ac = results.get('ac') %}
+{% set tr = results.get('tran') %}
+{% set primary = dc or ac or tr %}
+
+{% macro field_input(key) %}
+  {% for f in fields if f.key == key %}
+  <label class="field" title="{{ f.hint }}">
+    <span class="field-label">{{ f.label }}</span>
+    <span class="input-wrap">
+      <input type="number" name="{{ f.key }}" value="{{ values[f.key] }}" min="{{ f.min }}" max="{{ f.max }}" step="any" inputmode="decimal" data-live="{{ f.key }}" aria-label="{{ f.label }} ({{ f.unit }}) — {{ f.hint }}">
+      <span class="unit-chip">{{ f.unit }}</span>
+    </span>
+  </label>
+  {% endfor %}
+{% endmacro %}
+
+{% block content %}
+<div class="lab-shell" id="overview">
+
+  <!-- ============================== LEFT RAIL ============================== -->
+  <aside class="labs-sidebar">
+    <nav class="side-nav" aria-label="Workspace">
+      <a class="side-link" href="#overview">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9.5 10 3l7 6.5"/><path d="M5 8.5V17h10V8.5"/></svg>
+        Overview
+      </a>
+      <a class="side-link active" href="#simulation" aria-current="page">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4.5 15 10l-8 5.5z"/></svg>
+        Simulation
+      </a>
+      <a class="side-link" href="#validation">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M6.8 10.2l2.2 2.2 4.2-4.6"/></svg>
+        Validation
+      </a>
+      <a class="side-link" href="#reports">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h7l3 3v11H5z"/><path d="M8 9h4M8 12h4"/></svg>
+        Reports
+      </a>
+    </nav>
+
+    <div class="side-block">
+      <p class="side-label">BJT Common Emitter</p>
+      <div class="bias-picker" aria-hidden="true">
+        <span>Common Emitter Bias</span>
+        <svg viewBox="0 0 20 20"><path d="M6 8l4 4 4-4"/></svg>
+      </div>
+      <div class="bias-options" aria-label="Bias mode">
+        <a class="mode-row" href="{{ url_for('bias', mode='fixed') }}">
+          <span class="radio-dot"></span>
+          <span class="mode-row-text"><b>Fixed Bias</b></span>
+        </a>
+        <a class="mode-row" href="{{ url_for('bias', mode='emitter') }}">
+          <span class="radio-dot"></span>
+          <span class="mode-row-text"><b>Emitter Bias (Bypass C<sub>E</sub>)</b></span>
+        </a>
+        <span class="mode-row disabled" title="โมเดล Analytical ของ Lab 3 ไม่มีโหมด unbypassed CE">
+          <span class="radio-dot"></span>
+          <span class="mode-row-text"><b>Emitter Bias (unbypassed C<sub>E</sub>)</b><small>ไม่มีใน Lab 3</small></span>
+        </span>
+        <span class="mode-row current">
+          <span class="radio-dot checked"></span>
+          <span class="mode-row-text"><b>Voltage Divider Bias</b></span>
+        </span>
       </div>
     </div>
-    <span class="course">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/>
-      </svg>
-      <span>Computer Programming for<br>Electrical Engineers</span>
-    </span>
-  </header>
 
-  <main class="layout">
+    <div class="side-block">
+      <p class="side-label">Signal Source (Input)</p>
+      <div class="source-card">
+        <div class="source-head">
+          <svg viewBox="0 0 46 24" aria-hidden="true"><path d="M2 12c4-9 8-9 12 0s8 9 12 0 8-9 12 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <div><b>Function Generator</b><small>Sine Wave</small></div>
+        </div>
 
-    <section class="card">
-      <h2>
-        <span class="ico" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-               stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3"/>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06
-                     a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09
-                     A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83
-                     l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09
-                     A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83
-                     l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09
-                     a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83
-                     l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0-4h-.09
-                     a1.65 1.65 0 0 0-1.51 1z"/>
-          </svg>
-        </span>
-        Input Parameters
-      </h2>
-
-      <form method="post" action="{{ url_for('calculate') }}">
-        <!-- Bias mode selector -->
-        <div class="field-row mode-row">
-          <label for="bias_mode">
-            <span class="symbol">Mode</span>
-            <span class="caption">เลือกวงจรไบอัส</span>
-          </label>
-          <div class="control">
-            <select id="bias_mode" name="bias_mode"
-                    onchange="window.location='?bias_mode='+encodeURIComponent(this.value)">
-              {% for mode_id, mode_label in bias_modes %}
-                <option value="{{ mode_id }}"
-                        {% if bias_mode == mode_id %}selected{% endif %}>
-                  {{ mode_label }}
-                </option>
-              {% endfor %}
-            </select>
+        <div class="knob-control">
+          <span class="knob-label">Amplitude</span>
+          <input type="range" class="knob-range" min="0.1" max="500" step="0.1" value="{{ values.amp_mv }}" data-slider="amp_mv" aria-label="Amplitude slider (mV peak)">
+          <div class="knob-meta">
+            <output><b data-slider-readout="amp_mv">{{ values.amp_mv }}</b> mV<sub>peak</sub></output>
+            <span class="knob-scale">1 mV · 1 V</span>
           </div>
         </div>
 
-        {% for field in fields %}
-          <div class="field-row"
-               data-modes="{{ field.modes | join(',') }}"
-               {% if field.name not in active_fields %}style="display:none"{% endif %}>
-            <label for="{{ field.name }}">
-              <span class="symbol">{{ field.symbol|safe }}</span>
-              <span class="caption">({{ field.caption }})</span>
-            </label>
-            <div class="control">
-              <input id="{{ field.name }}" name="{{ field.name }}" type="text"
-                     inputmode="decimal" value="{{ form.get(field.name, '') }}"
-                     {% if errors.get(field.name) %}aria-describedby="{{ field.name }}-error"{% endif %}>
-              <select name="{{ field.name }}_unit" aria-label="{{ field.caption }} unit">
-                {% for unit in field.units %}
-                  <option value="{{ unit }}"
-                    {% if units[field.name] == unit %}selected{% endif %}>{{ unit }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            {% if errors.get(field.name) %}
-              <p class="error" id="{{ field.name }}-error">{{ errors[field.name] }}</p>
-            {% endif %}
+        <div class="knob-control">
+          <span class="knob-label">Frequency</span>
+          <input type="range" class="knob-range" min="0" max="1000" step="1" value="400" data-slider="freq_hz" data-log-min="10" data-log-max="1000000" aria-label="Frequency slider (Hz)">
+          <div class="knob-meta">
+            <output><b data-slider-readout="freq_hz">{{ values.freq_hz }}</b> Hz</output>
+            <span class="knob-scale">10 Hz · 1 MHz</span>
           </div>
-        {% endfor %}
+        </div>
+      </div>
+    </div>
 
-        {% if errors.get("_form") %}
-          <p class="form-error" role="alert">{{ bias_mode_label }}: {{ errors["_form"] }}</p>
-        {% elif errors %}
-          <p class="result-mode">โหมด: <strong>{{ bias_mode_label }}</strong></p>
-        {% endif %}
-
-        <button type="submit">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="4" y="3" width="16" height="18" rx="2"/>
-            <path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M16 15h0M8 19h2M12 19h2M16 19h0"/>
-          </svg>
-          Calculate DC Bias
-        </button>
-      </form>
-    </section>
-
-    <section class="card">
-      <h2>
-        <span class="ico" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-               stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="6" cy="12" r="2.2"/>
-            <circle cx="18" cy="6" r="2.2"/>
-            <circle cx="18" cy="18" r="2.2"/>
-            <path d="M8 11l8-4M8 13l8 4"/>
-          </svg>
-        </span>
-        Circuit: Common-Emitter Amplifier
-      </h2>
-
-      <svg class="schematic" viewBox="0 0 360 400" role="img"
-           aria-label="วงจร common-emitter bias">
-        <!-- supply rail -->
-        <line x1="110" y1="70" x2="250" y2="70" class="wire"/>
-        <circle cx="180" cy="70" r="3.5" class="node-dot"/>
-        <text x="192" y="52" class="node-label">V<tspan baseline-shift="sub" font-size="0.7em">CC</tspan> = {{ form.vcc }} {{ units.vcc }}</text>
-
-        {% if bias_mode == "divider" %}
-        <!-- R1 -->
-        <line x1="110" y1="70" x2="110" y2="95" class="wire"/>
-        <rect x="102" y="95" width="16" height="55" class="res"/>
-        <text x="34" y="112" class="part">R<tspan baseline-shift="sub" font-size="0.7em">1</tspan></text>
-        <text x="34" y="128" class="value">{{ form.r1 }} {{ units.r1 }}</text>
-        <line x1="110" y1="150" x2="110" y2="235" class="wire"/>
-
-        <!-- base node and R2 -->
-        <circle cx="110" cy="235" r="3.5" class="node-dot"/>
-        <line x1="110" y1="235" x2="110" y2="270" class="wire"/>
-        <rect x="102" y="270" width="16" height="55" class="res"/>
-        <text x="34" y="287" class="part">R<tspan baseline-shift="sub" font-size="0.7em">2</tspan></text>
-        <text x="34" y="303" class="value">{{ form.r2 }} {{ units.r2 }}</text>
-        <line x1="110" y1="325" x2="110" y2="355" class="wire"/>
-        <line x1="92" y1="355" x2="128" y2="355" class="wire"/>
-        <line x1="99" y1="361" x2="121" y2="361" class="wire"/>
-        <line x1="105" y1="367" x2="115" y2="367" class="wire"/>
-
-        <!-- RC -->
-        <line x1="250" y1="70" x2="250" y2="95" class="wire"/>
-        <rect x="242" y="95" width="16" height="55" class="res"/>
-        <text x="268" y="112" class="part">R<tspan baseline-shift="sub" font-size="0.7em">C</tspan></text>
-        <text x="268" y="128" class="value">{{ form.rc }} {{ units.rc }}</text>
-        <line x1="250" y1="150" x2="250" y2="190" class="wire"/>
-        <line x1="250" y1="190" x2="205" y2="190" class="wire"/>
-        <line x1="205" y1="190" x2="205" y2="207" class="wire"/>
-
-        {% elif bias_mode == "fixed" %}
-        <!-- RB from VCC to Base -->
-        <line x1="180" y1="70" x2="180" y2="95" class="wire"/>
-        <rect x="172" y="95" width="16" height="55" class="res"/>
-        <text x="200" y="112" class="part">R<tspan baseline-shift="sub" font-size="0.7em">B</tspan></text>
-        <text x="200" y="128" class="value">{{ form.rb }} {{ units.rb }}</text>
-        <line x1="180" y1="150" x2="180" y2="235" class="wire"/>
-
-        <!-- RC -->
-        <line x1="250" y1="70" x2="250" y2="95" class="wire"/>
-        <rect x="242" y="95" width="16" height="55" class="res"/>
-        <text x="268" y="112" class="part">R<tspan baseline-shift="sub" font-size="0.7em">C</tspan></text>
-        <text x="268" y="128" class="value">{{ form.rc }} {{ units.rc }}</text>
-        <line x1="250" y1="150" x2="250" y2="190" class="wire"/>
-        <line x1="250" y1="190" x2="205" y2="190" class="wire"/>
-        <line x1="205" y1="190" x2="205" y2="207" class="wire"/>
-
-        <!-- Emitter tied directly to ground -->
-        <line x1="205" y1="263" x2="205" y2="367" class="wire"/>
-        <circle cx="205" cy="367" r="3.5" class="node-dot"/>
-
-        {% elif bias_mode == "emitter" %}
-        <!-- RB from VCC to Base -->
-        <line x1="180" y1="70" x2="180" y2="95" class="wire"/>
-        <rect x="172" y="95" width="16" height="55" class="res"/>
-        <text x="200" y="112" class="part">R<tspan baseline-shift="sub" font-size="0.7em">B</tspan></text>
-        <text x="200" y="128" class="value">{{ form.rb }} {{ units.rb }}</text>
-        <line x1="180" y1="150" x2="180" y2="235" class="wire"/>
-
-        <!-- RC -->
-        <line x1="250" y1="70" x2="250" y2="95" class="wire"/>
-        <rect x="242" y="95" width="16" height="55" class="res"/>
-        <text x="268" y="112" class="part">R<tspan baseline-shift="sub" font-size="0.7em">C</tspan></text>
-        <text x="268" y="128" class="value">{{ form.rc }} {{ units.rc }}</text>
-        <line x1="250" y1="150" x2="250" y2="190" class="wire"/>
-        <line x1="250" y1="190" x2="205" y2="190" class="wire"/>
-        <line x1="205" y1="190" x2="205" y2="207" class="wire"/>
-
-        <!-- RE -->
-        <line x1="205" y1="263" x2="250" y2="263" class="wire"/>
-        <line x1="250" y1="263" x2="250" y2="275" class="wire"/>
-        <rect x="242" y="275" width="16" height="55" class="res"/>
-        <text x="268" y="292" class="part">R<tspan baseline-shift="sub" font-size="0.7em">E</tspan></text>
-        <text x="268" y="308" class="value">{{ form.re }} {{ units.re }}</text>
-        <line x1="250" y1="330" x2="250" y2="355" class="wire"/>
-        <line x1="232" y1="355" x2="268" y2="355" class="wire"/>
-        <line x1="239" y1="361" x2="261" y2="361" class="wire"/>
-        <line x1="245" y1="367" x2="255" y2="367" class="wire"/>
-        {% endif %}
-
-        <!-- base node connection -->
-        {% if bias_mode == "divider" %}
-        <line x1="110" y1="235" x2="163" y2="235" class="wire"/>
+    <div class="side-block side-project">
+      <p class="side-label">Project</p>
+      <p class="project-name">ENG29 2121 · Final Project</p>
+      <dl>
+        <div><dt>Model</dt><dd>{{ model_name }} (NPN)</dd></div>
+        <div><dt>Bias</dt><dd>Voltage Divider</dd></div>
+        <div><dt>Version</dt><dd>v1.0.0</dd></div>
+        <div><dt>Engine</dt><dd>{{ engine.version if engine.available else '—' }}</dd></div>
+      </dl>
+      <p class="side-status {{ 'ok' if primary else 'idle' }}">
+        <span class="dot"></span>
+        {% if primary %}
+        Last run {{ run_time }} · {{ results|length }} analyses
         {% else %}
-        <line x1="180" y1="235" x2="163" y2="235" class="wire"/>
+        ยังไม่รันในรอบนี้
         {% endif %}
-        <circle cx="185" cy="235" r="32" class="device"/>
-        <line x1="163" y1="215" x2="163" y2="255" class="base-bar"/>
-        <line x1="163" y1="224" x2="205" y2="207" class="wire"/>
-        <line x1="163" y1="246" x2="205" y2="263" class="wire"/>
-        <polygon points="196,255 206,264 194,266" class="arrow"/>
-        <text x="224" y="226" class="part">Q<tspan baseline-shift="sub" font-size="0.7em">1</tspan></text>
-        <text x="224" y="242" class="value">NPN</text>
-        <text x="224" y="258" class="value">(β = {{ form.beta }})</text>
+      </p>
+    </div>
+  </aside>
 
-        {% if bias_mode == "divider" %}
-        <!-- Divider RE to ground -->
-        <line x1="205" y1="263" x2="250" y2="263" class="wire"/>
-        <line x1="250" y1="263" x2="250" y2="275" class="wire"/>
-        <rect x="242" y="275" width="16" height="55" class="res"/>
-        <text x="268" y="292" class="part">R<tspan baseline-shift="sub" font-size="0.7em">E</tspan></text>
-        <text x="268" y="308" class="value">{{ form.re }} {{ units.re }}</text>
-        <line x1="250" y1="330" x2="250" y2="355" class="wire"/>
-        <line x1="232" y1="355" x2="268" y2="355" class="wire"/>
-        <line x1="239" y1="361" x2="261" y2="361" class="wire"/>
-        <line x1="245" y1="367" x2="255" y2="367" class="wire"/>
-        {% endif %}
-
-        <!-- Ground -->
-        <line x1="105" y1="367" x2="255" y2="367" class="wire"/>
-        <line x1="180" y1="355" x2="180" y2="370" class="wire"/>
-        <line x1="175" y1="370" x2="185" y2="370" class="wire"/>
-        <line x1="178" y1="373" x2="182" y2="373" class="wire"/>
-      </svg>
-    </section>
-
-    <section class="card">
-      <h2>
-        <span class="ico" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-               stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>
-          </svg>
+  <!-- ================================ MAIN ================================ -->
+  <section class="lab-main" id="simulation" aria-labelledby="sim-title">
+    <div class="lab-heading">
+      <div>
+        <h1 id="sim-title">BJT Common Emitter Amplifier <span class="title-sub">– Voltage Divider Bias (Common Emitter)</span>
+          <span class="info-dot" title="วงจรอ้างอิงเดียว: CE voltage divider พร้อม ngspice .op / .ac / .tran">i</span>
+        </h1>
+      </div>
+      <div class="heading-status">
+        <span class="status-pill {{ status }}" data-status>
+          {% if status == 'success' %}Success{% elif status == 'error' %}Error{% else %}ยังไม่รัน{% endif %}
         </span>
-        DC Bias Results
-      </h2>
+      </div>
+    </div>
 
-      {% if result %}
-        <p class="result-mode">โหมด: <strong>{{ bias_mode_label }}</strong></p>
-        <table class="results">
-          <tbody>
-            <tr><th>V<sub>B</sub></th><td>{{ result.vb_v|voltage }}</td></tr>
-            <tr><th>V<sub>E</sub></th><td>{{ result.ve_v|voltage }}</td></tr>
-            <tr><th>V<sub>C</sub></th><td>{{ result.vc_v|voltage }}</td></tr>
-            <tr><th>V<sub>CE</sub></th><td>{{ result.vce_v|voltage }}</td></tr>
-            <tr><th>I<sub>B</sub></th><td>{{ result.ib_ma|current_ma }}</td></tr>
-            <tr><th>I<sub>C</sub></th><td>{{ result.ic_ma|current_ma }}</td></tr>
-            <tr><th>I<sub>E</sub></th><td>{{ result.ie_ma|current_ma }}</td></tr>
-          </tbody>
-        </table>
+    <!-- ---------------------------- CIRCUIT ---------------------------- -->
+    <section class="card circuit-card">
+      <div class="card-head circuit-head">
+        <div class="segmented" role="tablist" aria-label="Circuit view">
+          <button type="button" class="seg-btn active" data-view="schematic" role="tab" aria-selected="true">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h5v5H3zM12 5h5v5h-5zM8 7.5h4M3 14h14"/></svg>
+            Circuit Schematic
+          </button>
+          <button type="button" class="seg-btn" data-view="guide" role="tab" aria-selected="false">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h5v12H4zM11 4h5v12h-5z"/></svg>
+            Operation Guide
+          </button>
+        </div>
+        {% if primary %}
+        <span class="run-tag"><span class="dot"></span>{{ results|length }} ngspice runs · {{ total_elapsed_ms|round(0)|int }} ms</span>
+        {% endif %}
+      </div>
 
-        <div class="status {{ result.region }}">
-          <span class="status-icon" aria-hidden="true">
-            {%- if result.region == 'active' %}✓{% elif result.region == 'saturation' %}!{% else %}×{% endif -%}
-          </span>
-          <div>
-            {% if result.region == 'active' %}
-              <strong>Active region approximation OK <span class="region-tag">(ACTIVE)</span></strong>
-              <p>V<sub>CE</sub> = {{ result.vce_v|voltage }} >
-                 {{ '%.1f'|format(vce_sat) }} V (transistor in active region)</p>
-            {% elif result.region == 'saturation' %}
-              <strong>Saturation region — model limit <span class="region-tag">(SATURATION)</span></strong>
-              <p>V<sub>CE</sub> = {{ result.vce_v|voltage }} ≤
-                 {{ '%.1f'|format(vce_sat) }} V (transistor in saturation)</p>
-            {% else %}
-              <strong>Cutoff region — transistor off <span class="region-tag">(CUTOFF)</span></strong>
-              <p>I<sub>B</sub> ≤ 0 (transistor in cutoff)</p>
-            {% endif %}
+      <div class="circuit-view" data-view-panel="schematic">
+        <div class="schematic-toolbar">
+          <ul class="legend-inline" aria-label="Schematic legend">
+            <li><i class="swatch dc"></i> DC Bias (I, V)</li>
+            <li><i class="swatch ac"></i> AC Signal (v)</li>
+            <li><i class="swatch node"></i> Key Node</li>
+            <li><i class="swatch q"></i> Operating Point (Q)</li>
+          </ul>
+          <div class="overlay-toggles">
+            <label><input type="checkbox" data-overlay="dc" checked {% if not dc %}disabled{% endif %}> Show DC Bias Overlay</label>
+            <label><input type="checkbox" data-overlay="ac" checked {% if not (ac or tr) %}disabled{% endif %}> Show AC Amplification Overlay</label>
           </div>
         </div>
 
-        {% for warning in result.warnings %}
-          <p class="warning">{{ warning }}</p>
-        {% endfor %}
-      {% endif %}
-    </section>
+        <div class="schematic-wrap">
+          <figure class="schematic" aria-label="วงจร CE voltage divider ที่ใช้อ้างอิง">
+            <svg viewBox="0 0 570 330" role="img" aria-labelledby="ce-title ce-desc">
+              <title id="ce-title">Common-emitter amplifier with voltage-divider bias</title>
+              <desc id="ce-desc">VCC feeds R1 and RC. R1 and R2 share the base node. RC feeds the collector of NPN Q1 and RE connects the emitter to ground. Cin couples the sine source to the base, Cout couples the collector to RL.</desc>
 
-    <section class="card" id="test-cases">
-      <h2><span class="ico" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-             stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 3v4M12 3v4M15 3v4M9 17v4M12 17v4M15 17v4"/>
-          </svg>
-        </span>
-        ตารางทดสอบ A1–A5
-      </h2>
+              <g fill="none" stroke="#3b6377" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M151 28H310 M151 28V64 M151 108V180 M310 28V64 M310 108V145"/>
+                <rect x="144" y="64" width="14" height="44" fill="#fff"/>
+                <rect x="303" y="64" width="14" height="44" fill="#fff"/>
+                <circle cx="278" cy="183" r="41" fill="#fff"/>
+                <path d="M151 180H260 M260 164V202 M260 172L299 145H310 M260 195L300 220H310V236"/>
+                <path d="M282 207L300 220 M292 217L296 208L302 222Z" fill="#3b6377" stroke-width="1.4"/>
+                <rect x="303" y="236" width="14" height="23" fill="#fff"/>
+                <path d="M310 259V278"/>
+                <path d="M151 180V207"/>
+                <rect x="144" y="207" width="14" height="37" fill="#fff"/>
+                <path d="M151 244V278"/>
+                <path d="M43 180H82 M93 180H151 M43 180V207 M43 237V278"/>
+                <path d="M82 165V195 M93 165V195"/>
+                <circle cx="43" cy="222" r="15" fill="#fff"/>
+                <path d="M33 223Q38 216 43 223T53 223" stroke-width="1.6"/>
+                <path d="M310 145H360 M371 145H414V190"/>
+                <path d="M360 130V160 M371 130V160"/>
+                <rect x="407" y="190" width="14" height="51" fill="#fff"/>
+                <path d="M414 241V278"/>
+                <path d="M43 278H414 M222 278V285 M211 285H233 M215 290H229" stroke-width="2"/>
+              </g>
 
-      <table>
-        <thead>
-          <tr><th>กรณี</th><th>โหมด</th><th>อินพุต</th><th>I<sub>C</sub> คาด</th><th>V<sub>CE</sub> คาด</th><th>ผลลัพธ์</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>A1</td><td>Divider</td><td>R<sub>1</sub> 100 kΩ, R<sub>2</sub> 22 kΩ, R<sub>E</sub> 1 kΩ</td><td>1.23 mA</td><td>8.05 V</td><td><span class="ok">ตรงตาม</span></td></tr>
-          <tr><td>A2</td><td>Fixed</td><td>R<sub>B</sub> 1 MΩ</td><td>1.13 mA</td><td>9.51 V</td><td><span class="ok">ตรงตาม</span></td></tr>
-          <tr><td>A3</td><td>Emitter</td><td>R<sub>B</sub> 1 MΩ, R<sub>E</sub> 1 kΩ</td><td>1.03 mA</td><td>8.71 V</td><td><span class="ok">ตรงตาม</span></td></tr>
-          <tr><td>A4</td><td>Emitter</td><td>R<sub>B</sub> 1 MΩ, R<sub>E</sub> 2 kΩ</td><td>0.94 mA (ลดจาก A3)</td><td>8.03 V</td><td><span class="ok">ตรงตาม</span></td></tr>
-          <tr><td>A5</td><td>Fixed</td><td>R<sub>B</sub> 0</td><td>—</td><td>—</td><td><span class="bad">HTTP 400 : RB ต้องมากกว่า 0 Ω</span></td></tr>
-        </tbody>
-      </table>
+              <g fill="#254d67" font-family="Tahoma,Arial,sans-serif">
+                <text x="231" y="17" text-anchor="middle" font-size="17" font-weight="700">+VCC</text>
+                <text x="231" y="41" text-anchor="middle" font-size="12.5" class="lbl-input"><tspan data-bind="vcc">{{ values.vcc }} V</tspan></text>
+                <text x="138" y="84" text-anchor="end" font-size="14">R1</text>
+                <text x="138" y="100" text-anchor="end" font-size="12" class="lbl-input"><tspan data-bind="r1">{{ values.r1 }} kΩ</tspan></text>
+                <text x="323" y="84" font-size="14">RC</text>
+                <text x="323" y="100" font-size="12" class="lbl-input"><tspan data-bind="rc">{{ values.rc }} kΩ</tspan></text>
+                <text x="138" y="220" text-anchor="end" font-size="14">R2</text>
+                <text x="138" y="236" text-anchor="end" font-size="12" class="lbl-input"><tspan data-bind="r2">{{ values.r2 }} kΩ</tspan></text>
+                <text x="323" y="247" font-size="14">RE</text>
+                <text x="323" y="263" font-size="12" class="lbl-input"><tspan data-bind="re">{{ values.re }} kΩ</tspan></text>
+                <text x="214" y="246" font-size="14" font-weight="700">Q1</text>
+                <text x="214" y="261" font-size="11.5">NPN · β = {{ model_beta }}</text>
+                <text x="81" y="143" font-size="13" text-anchor="middle">Cin</text>
+                <text x="81" y="157" font-size="11" text-anchor="middle" class="lbl-input"><tspan data-bind="cin">{{ values.cin }} µF</tspan></text>
+                <text x="353" y="108" font-size="13" text-anchor="middle">Cout</text>
+                <text x="353" y="122" font-size="11" text-anchor="middle" class="lbl-input"><tspan data-bind="cout">{{ values.cout }} µF</tspan></text>
+                <text x="426" y="210" font-size="14">RL</text>
+                <text x="426" y="226" font-size="12" class="lbl-input"><tspan data-bind="rl">{{ values.rl }} kΩ</tspan></text>
+                <text x="414" y="131" font-size="13">Vout</text>
+                <text x="8" y="245" font-size="14">Vin</text>
+                <text x="223" y="270" font-size="12">GND</text>
+              </g>
 
-      {% if result %}
-        <p class="result-mode">โหมด: <strong>{{ bias_mode_label }}</strong></p>
-        <table class="results">
-          <tbody>
-            <tr><th>V<sub>B</sub></th><td>{{ result.vb_v|voltage }}</td></tr>
-            <tr><th>V<sub>E</sub></th><td>{{ result.ve_v|voltage }}</td></tr>
-            <tr><th>V<sub>C</sub></th><td>{{ result.vc_v|voltage }}</td></tr>
-            <tr><th>V<sub>CE</sub></th><td>{{ result.vce_v|voltage }}</td></tr>
-            <tr><th>I<sub>B</sub></th><td>{{ result.ib_ma|current_ma }}</td></tr>
-            <tr><th>I<sub>C</sub></th><td>{{ result.ic_ma|current_ma }}</td></tr>
-            <tr><th>I<sub>E</sub></th><td>{{ result.ie_ma|current_ma }}</td></tr>
-          </tbody>
-        </table>
+              <g class="pins"><circle cx="151" cy="180" r="4"/><circle cx="310" cy="145" r="4"/></g>
 
-        <div class="status {{ result.region }}">
-          <span class="status-icon" aria-hidden="true">
-            {%- if result.region == 'active' %}✓{% elif result.region == 'saturation' %}!{% else %}×{% endif -%}
-          </span>
-          <div>
-            {% if result.region == 'active' %}
-              <strong>Active region approximation OK <span class="region-tag">(ACTIVE)</span></strong>
-              <p>V<sub>CE</sub> = {{ result.vce_v|voltage }} &gt;
-                 {{ '%.1f'|format(vce_sat) }} V (transistor in active region)</p>
-            {% elif result.region == 'saturation' %}
-              <strong>Saturation region — model limit <span class="region-tag">(SATURATION)</span></strong>
-              <p>V<sub>CE</sub> = {{ result.vce_v|voltage }} ≤
-                 {{ '%.1f'|format(vce_sat) }} V (transistor in saturation)</p>
-            {% else %}
-              <strong>Cutoff region — transistor off <span class="region-tag">(CUTOFF)</span></strong>
-              <p>I<sub>B</sub> ≤ 0 (transistor in cutoff)</p>
-            {% endif %}
+              {% if dc %}
+              <g class="anno anno-dc">
+                <g class="qcard">
+                  <rect x="8" y="6" width="128" height="76" rx="8"/>
+                  <text x="18" y="24" class="qcard-title">Q-POINT</text>
+                  <text x="18" y="41">IC <tspan class="val">{{ dc.op.ic_ma|num(3) }} mA</tspan></text>
+                  <text x="18" y="56">VCE <tspan class="val">{{ dc.op.vce|num(3) }} V</tspan></text>
+                  <text x="18" y="71" class="qcard-region">{{ dc.op.region|upper }}</text>
+                </g>
+                <text x="330" y="58" class="anno-dc-text">IC {{ dc.op.ic_ma|num(3) }} mA</text>
+                <text x="330" y="166" class="anno-dc-text">VC {{ dc.node.vc|num(3) }} V</text>
+                <text x="136" y="174" text-anchor="end" class="anno-node">VB {{ dc.node.vb|num(3) }} V</text>
+                <text x="323" y="232" class="anno-node">VE {{ dc.node.ve|num(3) }} V</text>
+                <text x="136" y="258" text-anchor="end" class="anno-dc-text">IE {{ dc.op.ie_ma|num(3) }} mA</text>
+              </g>
+              {% endif %}
+
+              {% if tr or ac %}
+              <g class="anno anno-ac">
+                <g class="output-card">
+                  <rect x="430" y="62" width="132" height="82" rx="8"/>
+                  <text x="440" y="79" class="output-title">OUTPUT SIGNAL</text>
+                  {% if tr %}
+                  <text x="440" y="96">Vout {{ tr.metrics.vout_peak_mv|num(3) }} mV<tspan class="unit">peak</tspan></text>
+                  <text x="440" y="112">Gain <tspan class="val">{{ tr.metrics.gain|num(3) }}×</tspan></text>
+                  <text x="440" y="128" class="output-phase">{{ '180° inverted' if tr.metrics.inverted else 'in phase' }}</text>
+                  {% elif ac %}
+                  <text x="440" y="96">Gain {{ ac.metrics.gain_db_at_1k|db }}</text>
+                  <text x="440" y="112">fL {{ ac.metrics.f_low_hz|freq }}</text>
+                  <text x="440" y="128">fH {{ ac.metrics.f_high_hz|freq }}</text>
+                  {% endif %}
+                </g>
+                {% if tr %}
+                <path class="output-wave" d="M436 176q12-24 24 0t24 0t24 0t24 0" />
+                {% endif %}
+              </g>
+              {% endif %}
+            </svg>
+          </figure>
+
+          {% if not primary %}
+          <div class="schematic-empty">
+            <strong>ยังไม่มีค่าบนวงจร</strong>
+            <span>กด Run Simulation แล้วป้ายค่าที่ ngspice วัดได้จริงจะปรากฏบนแผนผัง</span>
           </div>
+          {% endif %}
         </div>
 
-        {% for warning in result.warnings %}
-          <p class="warning">{{ warning }}</p>
-        {% endfor %}
-      {% endif %}
-    </section>
+        <div class="schematic-foot">
+          <p class="muted">NPN Q1 · RE ไม่มี bypass capacitor · ค่าอินพุตอัปเดตตามฟอร์ม · annotation มาจากผล ngspice ล่าสุด</p>
+          <p class="muted">Model {{ model_name }} · {{ engine.version if engine.available else 'ngspice not found' }}</p>
+        </div>
+      </div>
 
-  </main>
-
-  {% if result and independent is not none %}
-    <section class="crosscheck">
-      <span class="crosscheck-title">
-        <span aria-hidden="true">✓</span>
-        ตรวจสอบข้ามวิธี (nodal solution อิสระ)
-      </span>
-      <div class="crosscheck-grid">
-        <div><span>I<sub>B</sub></span><strong>{{ independent.ib_a|current }}</strong></div>
-        <div><span>I<sub>C</sub></span><strong>{{ independent.ic_a|current }}</strong></div>
-        <div><span>V<sub>CE</sub></span><strong>{{ independent.vce_v|voltage }}</strong></div>
-        <div><span>ผลต่างสูงสุด</span><strong>{{ '%.6f'|format(difference * 100) }}%</strong></div>
-        <div class="verdict">
-          {% if agrees %}<span class="ok">ตรงกัน</span>{% else %}<span class="bad">ไม่ตรงกัน</span>{% endif %}
+      <div class="guide" data-view-panel="guide" hidden>
+        <div class="guide-grid">
+          <div>
+            <p class="guide-step">01 · ตั้งค่า</p>
+            <h3>กรอกวงจรใน Circuit Configuration</h3>
+            <p>แก้ค่า VCC, R1, R2, RC, RE, RL, coupling capacitors และแหล่งสัญญาณทางด้านขวา ค่าทุกช่องถูกตรวจช่วงก่อนสร้าง netlist</p>
+          </div>
+          <div>
+            <p class="guide-step">02 · รันจริง</p>
+            <h3>ngspice รันทั้ง .op / .ac / .tran</h3>
+            <p>Run Simulation ครั้งเดียวจะเรียก <code>ngspice_con.exe</code> สามการวิเคราะห์บนวงจรอ้างอิงเดียว แล้วอ่านเฉพาะข้อมูลที่ solver เขียนออกมา</p>
+          </div>
+          <div>
+            <p class="guide-step">03 · ตรวจผล</p>
+            <h3>อ่านสามการ์ดผลลัพธ์</h3>
+            <p>DC operating point เทียบสมการ Analytical, AC Bode จาก .ac และ waveform จาก .tran พร้อมรายการตรวจในแผง Validation</p>
+          </div>
+        </div>
+        <div class="guide-note">
+          <strong>ขอบเขตของ Lab 04</strong>
+          <p>วงจรอ้างอิงเดียว (CE voltage divider) · DC / AC / Transient จาก ngspice · ไม่มี circuit editor, FET หรือ solver ที่เขียนเอง · ทุกค่าที่แสดงมี provenance กำกับ</p>
         </div>
       </div>
     </section>
-  {% endif %}
+  </section>
 
-  <script>
-    function updateFieldVisibility() {
-      const select = document.getElementById('bias_mode');
-      if (!select) return;
-      const mode = select.value;
-      document.querySelectorAll('.field-row[data-modes]').forEach(row => {
-        const modes = row.getAttribute('data-modes').split(',');
-        row.style.display = modes.includes(mode) ? '' : 'none';
-      });
-    }
+  <!-- ---------------------------- RESULTS ---------------------------- -->
+  <section class="card results-card" id="results">
+      <div class="card-head results-head">
+        <div class="results-title">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16V9M8 16V5M13 16v-4M18 16V7"/></svg>
+          <h2>Results</h2>
+        </div>
+        <div class="segmented tabs result-tabs" role="tablist" aria-label="Analysis results">
+          <button type="button" class="seg-btn active" data-result-tab="dc" role="tab" aria-selected="true">DC Bias</button>
+          <button type="button" class="seg-btn" data-result-tab="ac" role="tab" aria-selected="false">AC Response</button>
+          <button type="button" class="seg-btn" data-result-tab="tran" role="tab" aria-selected="false">Transient</button>
+        </div>
+      </div>
 
-    document.addEventListener('DOMContentLoaded', updateFieldVisibility);
-    document.getElementById('bias_mode')?.addEventListener('change', updateFieldVisibility);
-  </script>
+      {% if primary %}
+      <div class="provenance-line">
+        <span class="tag engine">ngspice</span>
+        <span>Run <code>{{ primary.run_id }}</code>{% if results|length > 1 %} +{{ results|length - 1 }} more{% endif %}</span>
+        <span>{{ primary.version }}</span>
+        <span>Model <code>{{ primary.model }}</code></span>
+        <span>{{ total_elapsed_ms|round(0)|int }} ms total</span>
+        <span class="tag real">ข้อมูลจาก solver จริง</span>
+      </div>
+      {% endif %}
 
+      {% if errors %}
+      <div class="alert error" role="alert">
+        <strong>ไม่สามารถจำลองได้ครบทุกการวิเคราะห์</strong>
+        <ul>
+          {% for message in errors %}<li>{{ message }}</li>{% endfor %}
+        </ul>
+        {% for failure in failures %}
+          {% if failure.log %}
+          <details>
+            <summary>ngspice log · {{ failure.mode }} (stage: {{ failure.stage }})</summary>
+            <pre><code>{{ failure.log }}</code></pre>
+          </details>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if not engine.available %}
+      <div class="alert warn">
+        <strong>ยังไม่พบ ngspice ในเครื่องนี้</strong>
+        ติดตั้ง ngspice แล้วเพิ่มโฟลเดอร์ <code>bin</code> ลง PATH หรือตั้ง environment variable
+        <code>NGSPICE_BIN</code> ให้ชี้ไปที่ <code>ngspice_con.exe</code> ก่อนกด Run
+      </div>
+      {% endif %}
+
+      <div class="results-grid">
+        <!-- DC -->
+        <section class="result-card" id="result-dc" data-result-card="dc">
+          <div class="result-card-head">
+            <div>
+              <p class="result-kicker">DC OPERATING POINT</p>
+              <h3>DC Bias <span class="result-sub">SPICE vs Analytical</span></h3>
+            </div>
+            {% if dc %}<span class="region-badge">{{ dc.op.region }}</span>{% endif %}
+          </div>
+
+          {% if dc %}
+          <div class="kpi-grid">
+            <div class="kpi"><span>VCE</span><b>{{ dc.op.vce|num(3) }} <small>V</small></b></div>
+            <div class="kpi"><span>IC</span><b>{{ dc.op.ic_ma|num(3) }} <small>mA</small></b></div>
+            <div class="kpi"><span>VB</span><b>{{ dc.node.vb|num(3) }} <small>V</small></b></div>
+            <div class="kpi"><span>Region</span><b class="region">{{ dc.op.region }}</b></div>
+          </div>
+
+          <div class="table-wrap compact">
+            <table class="data-table">
+              <tbody>
+                <tr><td>V<sub>B</sub></td><td class="num">{{ dc.node.vb|num(3) }} V</td></tr>
+                <tr><td>V<sub>E</sub></td><td class="num">{{ dc.node.ve|num(3) }} V</td></tr>
+                <tr><td>V<sub>C</sub></td><td class="num">{{ dc.node.vc|num(3) }} V</td></tr>
+                <tr><td>V<sub>CE</sub></td><td class="num">{{ dc.op.vce|num(3) }} V</td></tr>
+                <tr><td>I<sub>C</sub></td><td class="num">{{ dc.op.ic_ma|num(3) }} mA</td></tr>
+                <tr><td>I<sub>E</sub></td><td class="num">{{ dc.op.ie_ma|num(3) }} mA</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          {% if comparison %}
+          <details class="compare-details">
+            <summary>เทียบ Analytical (dc_bias.py)</summary>
+            <div class="table-wrap compact">
+              <table class="data-table">
+                <thead><tr><th>Qty</th><th>SPICE</th><th>Analytical</th><th>Δ%</th></tr></thead>
+                <tbody>
+                  {% for row in comparison %}
+                  <tr>
+                    <td>{{ row.label }}</td>
+                    <td class="num">{{ row.spice|num(3) }}</td>
+                    <td class="num">{{ row.analytical|num(3) }}</td>
+                    <td class="num">{{ row.percent|num(2) if row.percent is not none else '—' }}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </details>
+          {% endif %}
+          {% else %}
+          <div class="result-empty">
+            <p>ยังไม่มีผล DC</p>
+            <small>{{ 'แก้ไขค่าที่แจ้งเตือนแล้วกด Run อีกครั้ง' if errors else 'กด Run Simulation เพื่อเรียก ngspice .op' }}</small>
+          </div>
+          {% endif %}
+        </section>
+
+        <!-- AC -->
+        <section class="result-card" id="result-ac" data-result-card="ac">
+          <div class="result-card-head">
+            <div>
+              <p class="result-kicker">AC RESPONSE</p>
+              <h3>Bode Plot <span class="result-sub">|Vout/Vin| · phase</span></h3>
+            </div>
+            {% if ac %}<span class="mini-tag">{{ ac.freq_hz|length }} pts</span>{% endif %}
+          </div>
+
+          {% if ac %}
+          <div class="kpi-grid">
+            <div class="kpi"><span>Gain @ 1 kHz</span><b>{{ ac.metrics.gain_db_at_1k|db }}</b></div>
+            <div class="kpi"><span>Peak gain</span><b>{{ ac.metrics.peak_gain_db|db }}</b></div>
+            <div class="kpi"><span>f<sub>L</sub> (−3 dB)</span><b>{{ ac.metrics.f_low_hz|freq }}</b></div>
+            <div class="kpi"><span>f<sub>H</sub> (−3 dB)</span><b>{{ ac.metrics.f_high_hz|freq }}</b></div>
+          </div>
+          <div class="chart-card compact">
+            <div class="chart" id="chart-ac" data-chart="ac"></div>
+          </div>
+          <p class="result-foot">
+            {{ ac.metrics.sweep[0]|freq }} – {{ ac.metrics.sweep[1]|freq }} ·
+            <span class="gain-color">Gain</span> / <span class="phase-color">Phase</span>
+            {% if ac.estimate %} · estimate {{ ac.estimate.gain_db|db }}{% endif %}
+          </p>
+          {% else %}
+          <div class="result-empty">
+            <p>ยังไม่มีผล AC</p>
+            <small>{{ 'แก้ไขค่าที่แจ้งเตือนแล้วกด Run อีกครั้ง' if errors else 'กด Run Simulation เพื่อ sweep ด้วย ngspice .ac' }}</small>
+          </div>
+          {% endif %}
+        </section>
+
+        <!-- TRANSIENT -->
+        <section class="result-card" id="result-tran" data-result-card="tran">
+          <div class="result-card-head">
+            <div>
+              <p class="result-kicker">TRANSIENT RESPONSE</p>
+              <h3>Waveform <span class="result-sub">f = {{ values.freq_hz|int }} Hz</span></h3>
+            </div>
+            {% if tr %}<span class="mini-tag">{{ tr.metrics.rows }} rows</span>{% endif %}
+          </div>
+
+          {% if tr %}
+          <div class="kpi-grid">
+            <div class="kpi"><span>Vin peak</span><b>{{ tr.metrics.vin_peak_mv|num(3) }} <small>mV</small></b></div>
+            <div class="kpi"><span>Vout peak</span><b>{{ tr.metrics.vout_peak_mv|num(3) }} <small>mV</small></b></div>
+            <div class="kpi"><span>Gain</span><b>{{ tr.metrics.gain|num(3) }}×</b></div>
+            <div class="kpi"><span>Phase</span><b class="region">{{ 'กลับเฟส 180°' if tr.metrics.inverted else 'เฟสเดียวกัน' }}</b></div>
+          </div>
+          <div class="chart-card compact">
+            <div class="chart" id="chart-tran" data-chart="tran"></div>
+          </div>
+          <p class="result-foot">
+            <span class="vin-color">Vin</span> / <span class="vout-color">Vout (AC component)</span> ·
+            {{ tr.metrics.stop_ms|num(3) }} ms · mean Vout {{ (tr.metrics.vout_mean_v * 1000)|num(3) }} mV
+          </p>
+          {% else %}
+          <div class="result-empty">
+            <p>ยังไม่มีผล Transient</p>
+            <small>{{ 'แก้ไขค่าที่แจ้งเตือนแล้วกด Run อีกครั้ง' if errors else 'กด Run Simulation เพื่อจำลอง ngspice .tran' }}</small>
+          </div>
+          {% endif %}
+        </section>
+
+        <!-- VALIDATION -->
+        <aside class="check-panel embedded" id="validation">
+          <div class="check-head">
+            <h2>Test / Validation</h2>
+            {% if checks %}
+              {% if check_failures %}
+              <span class="check-badge fail">{{ check_failures }} issue{{ 's' if check_failures > 1 else '' }}</span>
+              {% else %}
+              <span class="check-badge pass">All checks passed</span>
+              {% endif %}
+            {% else %}
+              <span class="check-badge idle">รอผล</span>
+            {% endif %}
+          </div>
+
+          {% if checks %}
+          <ul class="check-list">
+            {% for c in checks %}
+            <li class="{{ c.status }}">
+              <span class="check-icon" aria-hidden="true">{% if c.status == 'pass' %}✓{% else %}!{% endif %}</span>
+              <span><b>{{ c.label }}</b><small>{{ c.detail }}</small></span>
+            </li>
+            {% endfor %}
+          </ul>
+          {% if check_failures %}
+          <div class="check-banner fail">มี {{ check_failures }} รายการที่ควรตรวจสอบ</div>
+          {% else %}
+          <div class="check-banner pass">All tests passed.</div>
+          {% endif %}
+          {% else %}
+          <ul class="check-list pending">
+            <li><span class="check-icon">✓</span><span><b>Input validation passed</b><small>ก่อนสร้าง netlist</small></span></li>
+            <li><span class="check-icon">✓</span><span><b>ngspice analyses completed</b><small>engine + run id</small></span></li>
+            <li><span class="check-icon">✓</span><span><b>DC bias checked</b><small>VCE · active region</small></span></li>
+            <li><span class="check-icon">✓</span><span><b>AC gain checked</b><small>Bode + corners</small></span></li>
+            <li><span class="check-icon">✓</span><span><b>Transient response checked</b><small>amplitude + phase</small></span></li>
+          </ul>
+          {% endif %}
+          <p class="check-note">ไม่ได้ใช้ค่าคงที่ — ทุกข้อคำนวณจากผลรันล่าสุด</p>
+        </aside>
+      </div>
+
+      {% if primary %}
+      <div class="provenance-blocks" id="reports">
+        {% for key, label in [('dc', 'DC (.op)'), ('ac', 'AC (.ac)'), ('tran', 'Transient (.tran)')] %}
+          {% set run = results.get(key) %}
+          {% if run %}
+          <details>
+            <summary>{{ label }} netlist · run {{ run.run_id }}</summary>
+            <pre><code>{{ run.netlist }}</code></pre>
+          </details>
+          <details>
+            <summary>{{ label }} ngspice log (ตัดทอน)</summary>
+            <pre><code>{{ run.log }}</code></pre>
+          </details>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
+    </section>
+
+  <!-- ============================== CONFIG ============================== -->
+  <aside class="config-column">
+    <form method="post" action="{{ url_for('index') }}" class="card config-card sim-form" id="sim-form" novalidate {% if validate_requested %}data-validate="1"{% endif %}>
+      <div class="card-head">
+        <div class="config-title">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4"/></svg>
+          <span><h2>Circuit Configuration</h2><small>Common Emitter (BJT)</small></span>
+        </div>
+      </div>
+
+      <div class="bias-type-row">
+        <label class="field">
+          <span class="field-label">Bias Type</span>
+          <span class="select-wrap">
+            <select name="bias_type" data-bias-switch aria-label="Bias type">
+              <option value="divider" selected>Voltage Divider Bias</option>
+              <option value="fixed">Fixed Bias (Lab 3)</option>
+              <option value="emitter">Emitter Bias (Lab 3)</option>
+            </select>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg>
+          </span>
+        </label>
+      </div>
+
+      <div class="config-grid">
+        {{ field_input('vcc') }}
+        <label class="field readonly" title="β ของโมเดล QN3904 ที่ใช้ใน netlist">
+          <span class="field-label">β (Beta, h<sub>FE</sub>)</span>
+          <span class="input-wrap">
+            <input type="text" value="{{ model_beta }}" readonly tabindex="-1">
+            <span class="unit-chip">—</span>
+          </span>
+        </label>
+
+        {{ field_input('r1') }}
+        <label class="field readonly" title="VBE อ้างอิงของโมเดล ไม่ใช่ค่าที่กรอก">
+          <span class="field-label">V<sub>BE</sub> (Base–Emitter)</span>
+          <span class="input-wrap">
+            <input type="text" value="0.70" readonly tabindex="-1">
+            <span class="unit-chip">V</span>
+          </span>
+        </label>
+
+        {{ field_input('r2') }}
+        {{ field_input('rl') }}
+
+        {{ field_input('rc') }}
+        <label class="field disabled" title="Lab 4 ใช้วงจรที่ RE ไม่มี bypass capacitor">
+          <span class="field-label">C<sub>E</sub> (Emitter Bypass)</span>
+          <span class="input-wrap">
+            <input type="text" value="—" disabled>
+            <span class="unit-chip">µF</span>
+          </span>
+        </label>
+
+        {{ field_input('re') }}
+        <div class="field field-note">
+          <span class="field-label">RE bypass</span>
+          <span class="note-value">ไม่มี (unbypassed)</span>
+        </div>
+      </div>
+
+      <details class="field-details">
+        <summary>Coupling · Source · Analysis <span class="muted">Cin, Cout, amplitude, frequency, sweep</span></summary>
+        <div class="field-grid">
+          {{ field_input('cin') }}
+          {{ field_input('cout') }}
+          {{ field_input('amp_mv') }}
+          {{ field_input('freq_hz') }}
+          {{ field_input('ac_start_hz') }}
+          {{ field_input('ac_stop_hz') }}
+          {{ field_input('tran_stop_ms') }}
+        </div>
+      </details>
+
+      <div class="config-actions">
+        <button type="submit" class="run-button" name="run" value="1">
+          <span class="run-icon" aria-hidden="true">▶</span> Run Simulation
+        </button>
+        <button type="submit" class="btn validate-btn" name="validate" value="1">✓ Validate</button>
+      </div>
+      <div class="config-actions secondary">
+        <a class="btn ghost" href="{{ url_for('index') }}">↺ Reset</a>
+        <button type="button" class="btn ghost" id="export-csv">⇩ Export</button>
+      </div>
+      <p class="form-note">ทุกครั้งที่รัน ระบบสร้าง netlist ใหม่และเรียก ngspice จริงสามการวิเคราะห์ตามค่าที่กรอก</p>
+    </form>
+  </aside>
 </div>
-</body>
-</html>
+
+{% if chart_data %}
+<script id="sim-data" type="application/json">{{ chart_data|tojson }}</script>
+{% endif %}
+{% endblock %}

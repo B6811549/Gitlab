@@ -1,122 +1,300 @@
-1. สาขาไฟฟ้าและอิเล็กทรอนิกส์ (วิศวกรรม/อาชีวศึกษา)
-DC Circuit Calculator (เครื่องคำนวณวงจรไฟฟ้ากระแสตรง)
+# BJT Common-Emitter Amplifier Simulator — Lab 04
 
-คำอธิบาย: โปรแกรมช่วยคำนวณและวิเคราะห์ค่ากระแสไฟฟ้า (Current) แรงดันไฟฟ้า และกำลังไฟฟ้า (Power) ในวงจรตัวต้านทานแบบอนุกรม ขนาน และผสม โดยออกแบบอินเทอร์เฟซให้ใช้งานง่าย ช่วยลดความผิดพลาดในการคำนวณทฤษฎีพื้นฐานของโอห์ม (Ohm's Law) สำหรับนักเรียนและผู้ฝึกหัด
+A small Flask app that extends the Lab 3 analytical DC-bias calculator into a
+**working Common-Emitter amplifier simulator**. Every plotted number comes from a
+real `ngspice` run on a single reference voltage-divider CE circuit; the app never
+invents traces and never reports `Success` when the solver failed.
 
-Smart Resistor Color Code & Power Analyzer
+| Route | Purpose |
+| --- | --- |
+| `/` | Lab 4 simulator: DC `.op`, AC `.ac` Bode sweep, Transient `.tran` |
+| `/bias` | Lab 3 analytical bias calculator (Fixed, Emitter, Voltage Divider) — preserved |
 
-คำอธิบาย: เครื่องมือคำนวณค่าความต้านทานจาก แถบสี พร้อมคำนวณพิกัดกำลังไฟฟ้า (Wattage) และกระแสสูงสุดที่วงจรทนได้ ช่วยให้นักศึกษาประเมินการเลือกใช้ขนาดอุปกรณ์ตัวต้านทานได้อย่างถูกต้องก่อนประกอบวงจรจริง
+---
 
-2. สาขาคอมพิวเตอร์และเทคโนโลยีสารสนเทศ (IT / Software)
-Resistor Network Simulator (โปรแกรมจำลองเครือข่ายตัวต้านทาน)
+## 1. Requirements
 
-คำอธิบาย: เว็บแอปพลิเคชันสำหรับจำลองวงจรตัวต้านทานแบบ Interactive ที่ผู้ใช้สามารถลากวางอุปกรณ์และกำหนดค่าความต้านทานได้ตามต้องการ ระบบจะแสดงผลการคำนวณกระแสและกำลังไฟฟ้าในแต่ละสาขาของวงจรทันที เพื่อใช้เป็นสื่อการเรียนการสอน
+| Component | Version used | Notes |
+| --- | --- | --- |
+| Python | 3.12.10 | 3.10+ should work |
+| Flask | 3.1.3 | `requirements.txt` |
+| ngspice | 47 (`ngspice_con.exe`) | must be installed separately |
+| Playwright | 1.65.2 | only for `tests/browser_acceptance.py` |
 
-Automated Ohm’s Law Solver
+### ngspice
 
-คำอธิบาย: ซอฟต์แวร์ช่วยคำนวณค่าทางไฟฟ้าตามกฎของโอห์มแบบอัตโนมัติ เพียงป้อนค่าตัวแปรอย่างน้อย 2 ค่า (เช่น แรงดันและความต้านทาน) ระบบจะวิเคราะห์และคำนวณค่ากระแสไฟฟ้า พร้อมแสดงกราฟความสัมพันธ์ของกำลังไฟฟ้าเพื่อการเปรียบเทียบ
+Install ngspice 47 (or newer) and make sure the **console** binary is reachable.
+The app looks for, in order:
 
-3. สาขาสื่อการเรียนรู้และเทคโนโลยีการศึกษา (Educational Technology)
-Interactive Physics & Circuit Learning Toolkit
+1. `NGSPICE_BIN` (full path to the executable), then
+2. `ngspice_con`, `ngspice_con.exe`, `ngspice`, `ngspice.exe` on `PATH`, then
+3. `%LOCALAPPDATA%\ngspice\**\ngspice_con.exe`, then
+4. `C:\Program Files\ngspice\**` and `C:\Program Files (x86)\ngspice\**`.
 
-คำอธิบาย: ชุดสื่อการเรียนรู้ดิจิทัลเรื่องวงจรไฟฟ้าเบื้องต้น ประกอบด้วยเครื่องมือคำนวณกระแส กำลังไฟฟ้า และคำถามทบทวนความเข้าใจ ช่วยให้นักเรียนเห็นภาพการไหลของกระแสไฟฟ้าในวงจรตัวต้านทานได้ชัดเจนยิ่งขึ้น
+On this machine ngspice was extracted to:
 
-## BJT Common-Emitter DC Bias (ENG29 2121)
+```
+C:\Users\athan\AppData\Local\ngspice\Spice64\bin
+```
 
-เว็บแอป Flask หน้าเดียวสำหรับคำนวณจุดทำงานดีซีของวงจรไบอัส NPN common-emitter
-รองรับ 3 โหมด โดยใช้สมการแยกกันใน `bjt.py` และเลือกฟังก์ชันด้วย `bias_mode`
-ใน `app.py` (ไม่ fallback เป็น Divider เมื่อโหมดไม่รู้จัก — ตอบ HTTP 400)
-
-| โหมด | ค่าที่กรอก | สมการหลัก |
-|---|---|---|
-| Voltage Divider Bias | V<sub>CC</sub>, R<sub>1</sub>, R<sub>2</sub>, R<sub>C</sub>, R<sub>E</sub>, β, V<sub>BE</sub> | V<sub>TH</sub> = V<sub>CC</sub>R<sub>2</sub>/(R<sub>1</sub>+R<sub>2</sub>), R<sub>TH</sub> = R<sub>1</sub>R<sub>2</sub>/(R<sub>1</sub>+R<sub>2</sub>), I<sub>B</sub> = (V<sub>TH</sub>−V<sub>BE</sub>)/(R<sub>TH</sub>+(β+1)R<sub>E</sub>) |
-| Fixed Bias | V<sub>CC</sub>, R<sub>B</sub>, R<sub>C</sub>, β, V<sub>BE</sub> | I<sub>B</sub> = (V<sub>CC</sub>−V<sub>BE</sub>)/R<sub>B</sub>, V<sub>E</sub> = 0, V<sub>B</sub> = V<sub>BE</sub> |
-| Emitter Bias | V<sub>CC</sub>, R<sub>B</sub>, R<sub>C</sub>, R<sub>E</sub>, β, V<sub>BE</sub> | I<sub>B</sub> = (V<sub>CC</sub>−V<sub>BE</sub>)/(R<sub>B</sub>+(β+1)R<sub>E</sub>), V<sub>E</sub> = I<sub>E</sub>R<sub>E</sub>, V<sub>B</sub> = V<sub>E</sub>+V<sub>BE</sub> |
-
-ทุกโหมด: I<sub>C</sub> = βI<sub>B</sub>, I<sub>E</sub> = (β+1)I<sub>B</sub>,
-V<sub>C</sub> = V<sub>CC</sub> − I<sub>C</sub>R<sub>C</sub>, V<sub>CE</sub> = V<sub>C</sub> − V<sub>E</sub>
-และเตือน (ไม่ error) เมื่อ I<sub>B</sub> ≤ 0 หรือ V<sub>CE</sub> ≤ 0.2 V
-
-- อินพุต: โหมดไบอัส + ค่าตามตาราง พร้อมเลือกหน่วย kΩ/MΩ
-- เอาต์พุต: I<sub>B</sub>, I<sub>C</sub>, I<sub>E</sub>, V<sub>B</sub>, V<sub>C</sub>, V<sub>E</sub>, V<sub>CE</sub> พร้อมหน่วย และผลต่างระหว่างสูตรตำรากับ nodal analysis
-- เอกสารผลตรวจ A1–A5 พร้อมภาพหลักฐาน: [`docs/validation.md`](docs/validation.md)
+If discovery fails the UI shows a red **ngspice not found** chip and refuses to
+simulate. Set `NGSPICE_BIN` to override discovery:
 
 ```powershell
+$env:NGSPICE_BIN = "C:\path\to\ngspice_con.exe"
+```
+
+> Use `ngspice_con.exe`, not the GUI `ngspice.exe`: the GUI detaches and the
+> batch log/data files may not exist yet when the app reads them.
+
+## 2. Setup and run
+
+```powershell
+cd C:\Users\athan\Documents\transistor-simulator
+
+# optional but recommended
 python -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
-.\.venv\Scripts\python -m flask --app app run --port 5000
+.\.venv\Scripts\Activate.ps1
+
+python -m pip install -r requirements.txt
+python -m flask --app app run --port 5000
 ```
 
-เปิด `http://127.0.0.1:5000` แล้วเลือกโหมดและกด "Calculate DC Bias"
-(หากพอร์ต 5000 ถูกใช้อยู่ ให้เปลี่ยนเลขพอร์ต เช่น `--port 5002`)
+Open <http://127.0.0.1:5000/>.
 
-รันเทสทั้งหมด (เทสต์เดิม 40 ตัว ไม่มีการแก้ไฟล์เทสต์):
+If `python` is not on `PATH`, the helper script finds a real interpreter under
+`%LOCALAPPDATA%\Programs\Python` and ngspice under `%LOCALAPPDATA%\ngspice`:
+
+```bat
+run.cmd
+run.cmd 5001
+```
+
+(`run.cmd` skips the Windows Store `python.exe` execution-alias stub.)
+
+Quick sanity check without a browser:
 
 ```powershell
-.\.venv\Scripts\python -m pytest -q
+python -m unittest discover -s tests -v
 ```
 
-### แหล่งโค้ดและความรับผิดชอบ
+## 3. Using the simulator
 
-- GitHub: <https://github.com/B6811549/Gitlab>
-- Commit โค้ดหลักของ Lab 03: `00e6ed4` (`fix: show active mode fields in the browser`)
-- ส่วนที่ AI ช่วย: ร่างสูตรและฟังก์ชัน `analyze_fixed_bias()` / `analyze_emitter_bias()` ใน `bjt.py`, การเลือกโหมดและแปลงหน่วยใน `app.py`, ปรับ `templates/index.html` (ฟอร์ม, SVG ต่อวงจรตามโหมด, การซ่อน/แสดงช่อง)
-- ส่วนที่นักศึกษาตรวจเอง: ค่าอ้างอิง A1–A5 คำนวณด้วยมือ, กรอกฟอร์มและอ่านผลผ่านเบราว์เซอร์จริง, ตรวจว่าโหมด Divider ให้ผลเดิม และโหมดไม่รู้จัก/อินพุตผิดแสดง error
+1. Pick an analysis: **DC `.op`**, **AC `.ac` sweep**, or **Transient `.tran`**.
+2. Edit the circuit values (units are shown next to every field).
+3. Press **Run simulation**. The page posts the form, the server validates the
+   values, builds a netlist, runs ngspice, parses the real output, and renders
+   the result with provenance.
 
-## Lab 06: FET Bias & Q-Point Analyzer (ENG29 2121)
+Every result panel shows:
 
-ต่อยอดจากแอป BJT เดิม (Lab 5) โดยไม่แก้หน้าหรือสูตรของ BJT — เพิ่มหน้า `/fet`
-สำหรับวิเคราะห์จุดทำงานดีซีของ FET ครอบคลุม **3 ตระกูล × 4 วงจรไบอัส = EE01–EE09**
+* **SPICE (ngspice)** values and, for DC, a row-by-row **Analytical (dc_bias.py)**
+  comparison with absolute and percentage delta;
+* engine version, model name, run id and wall-clock run time;
+* the exact netlist that was executed;
+* the raw ngspice log (collapsible).
 
-| ตระกูล FET | สมการกระแส | วงจรไบอัสที่รองรับ |
-|---|---|---|
-| JFET (n-channel) | Shockley: I<sub>D</sub> = I<sub>DSS</sub>(1 − V<sub>GS</sub>/V<sub>P</sub>)² | Fixed, Self-Bias, Voltage-Divider |
-| d-MOSFET (depletion) | Shockley (ใช้ได้ทั้ง V<sub>GS</sub> ลบ/บวก) | Fixed, Self-Bias, Voltage-Divider |
-| e-MOSFET (enhancement) | Square-law: I<sub>D</sub> = K(V<sub>GS</sub> − V<sub>T</sub>)² | Fixed, Voltage-Divider, Drain-to-Gate Feedback |
+If ngspice fails, times out, writes no data, or prints an error, the page shows an
+`Error` status plus the log. No stale chart is reused.
 
-เงื่อนไขการทำงาน: ตัด-off เมื่อ V<sub>GS</sub> ≤ V<sub>T</sub> (e-MOSFET) หรือ V<sub>GS</sub> ≤ V<sub>P</sub> (JFET/d-MOSFET)
-ระบบตรวจพื้นที่การทำงาน (`active` / `triode` / `cutoff`) และแสดงคำเตือนภาษาไทยพร้อมความหมายทางวงจร
+### Reference circuit
 
-**ผลลัพธ์ที่แสดง**: I<sub>DQ</sub> (mA), V<sub>GSQ</sub>, V<sub>DSQ</sub>, V<sub>G</sub>, V<sub>S</sub>, V<sub>D</sub> (V)
-พร้อมสมการที่ใช้จริง, สถานะการทำงาน และคำเตือน
+```
+VCC ──┬── R1 ──┬── RC ─────────────┬── Cout ── Vout
+      │        │                   │
+      │        ├── Q1 (QN3904) ────┘
+      │        │        │
+      │        R2       RE
+      │        │        │
+      └────────┴────────┴── GND
+Vin ── Cin ── base
+```
 
-**กราฟ** (สร้างฝั่งเซิร์ฟเวอร์เป็น inline SVG จากค่าคำนวณจริง ไม่ใช้ไลบรารีเพิ่ม):
-1. Transfer Characteristic × Bias Line พร้อมจุดตัด Q
-2. DC Drain Load Line พร้อมจุด Q
+Netlist topology (one topology, three analyses):
 
-### วิธีรัน
+```
+VCC vcc 0 DC <VCC>
+R1  vcc vb <R1>
+R2  vb 0 <R2>
+RC  vcc vc <RC>
+RE  ve 0 <RE>
+Q1  vc vb ve QN3904
+CIN vin vb <Cin>
+COUT vc vout <Cout>
+RL  vout 0 <RL>
+VIN vin 0 DC 0 AC 1 SIN(0 <amp> <freq>)
+```
+
+* Gain is defined as `V(vout) / V(vin)` — the source node before `Cin` — and the
+  UI says so.
+* The transient chart plots `Vin` and the **AC component** of `Vout`
+  (`vout_ac_mv`, mean removed server-side) because the raw collector waveform has
+  a ~9 V DC offset and would flatten the comparison.
+* DC `.op` also reports `IC`, `IB`, `IE`, `VBE`, `VCE`, supply current, device
+  dissipation and the inferred region (cut-off / active / saturation).
+
+### BJT model
+
+The project ships a generic 2N3904 Gummel-Poon card named `QN3904`
+(`BF = 416.4`). It is a normal `.model` card in the generated netlist, so it can
+be replaced by the instructor/starter-kit model without touching the UI:
+
+```python
+# spice_engine.py
+MODEL_NAME = "QN3904"
+MODEL_BETA = 416.4
+MODEL_VBE = 0.7
+MODEL_CARD = ".model QN3904 NPN(...)"
+```
+
+The analytical comparison uses `beta = MODEL_BETA` and `VBE = MODEL_VBE` and is
+always labelled as a separate analytical reference.
+
+## 4. Validation rules
+
+Validation runs in `app.py` **before** a netlist is built. Values are converted
+from display units (kΩ, µF, mV, ms) to SI only after they pass.
+
+| Field | Unit | Allowed |
+| --- | --- | --- |
+| VCC | V | 1 – 60 |
+| R1, R2 | kΩ | 0.1 – 10 000 |
+| RC | kΩ | 0.01 – 1 000 |
+| RE | kΩ | 0.001 – 100 (must be > 0) |
+| RL | kΩ | 0.1 – 10 000 |
+| Cin, Cout | µF | 0.001 – 10 000 |
+| Amplitude | mV peak | 0.1 – 500 |
+| Frequency | Hz | 1 – 1 000 000 |
+| AC start | Hz | 0.01 – 1e8 |
+| AC stop | Hz | 1 – 1e9, must be > AC start |
+| Transient stop | ms | 0.05 – 100 |
+
+Defaults: VCC 12 V, R1 100 kΩ, R2 22 kΩ, RC 2.2 kΩ, RE 1 kΩ, RL 10 kΩ,
+Cin/Cout 10 µF, 10 mV peak at 1 kHz, AC 0.1 Hz – 1 GHz, transient 5 ms.
+
+## 5. Execution safety
+
+`spice_engine._run_netlist()`:
+
+* creates a fresh `tempfile.TemporaryDirectory(prefix="lab04_<runid>_")` per run;
+* writes `circuit.cir` there and runs `subprocess.run([...])` with an **argument
+  list**, `shell=False`, `cwd=<that temp dir>`, and a **30 s timeout**;
+* truncates the log it returns to the UI;
+* treats non-zero exit status, `Error`/`Fatal`/`doAnalyses: ... error` in the log,
+  and “No. of Data Rows : 0” as failures.
+
+There is no `shell=True` anywhere in the project.
+
+## 6. Tests and evidence
+
+### Unit / integration tests
 
 ```powershell
-cd C:\Users\B6811549\Desktop\Gitlab
-python -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
-.\.venv\Scripts\python -m flask --app app run --port 5000
+python -m unittest discover -s tests -v
 ```
 
-- BJT (Lab 5): เปิด `http://127.0.0.1:5000/`
-- FET (Lab 06): เปิด `http://127.0.0.1:5000/fet`
+* analytical bias reference values for all three Lab 3 modes;
+* netlist content for DC / AC / transient;
+* server-side validation (RE = 0, non-numeric, AC stop ≤ start, `/bias` rendering);
+* real ngspice integration tests (skipped automatically when ngspice is absent).
 
-ตัวอย่าง URL ตรงไปกรณี EE07 (e-MOSFET Fixed Bias, 4.00 mA / 4.00 V / 7.00 V):
-
-```
-http://127.0.0.1:5000/fet?fet_type=emostfet&bias_mode=fixed&vdd=15&rd=2&vt=2&k=1&vg=4
-```
-
-> ค่าที่ส่งมาทาง query string จะถูกนำไปกรอกและคำนวณทันที ถ้าไม่ระบุหน่วยจะใช้หน่วยเริ่มต้นตาม UI (V, kΩ, mA, mA/V²)
-
-> **สำคัญ**: เลขพอร์ตใน URL ต้องตรงกับ `--port` ที่รัน ถ้าเปิด `127.0.0.1:5001` แต่รันที่ 5000 จะขึ้น `ERR_CONNECTION_REFUSED`
-> และต้องเปิดหน้าต่าง terminal ค้างไว้ระหว่างใช้งาน (ปิด terminal = เซิร์ฟเวอร์หยุด)
-
-### ไฟล์ที่เกี่ยวข้อง
-
-- `fet.py` — ตรรกะคำนวณบริสุทธิ์ (สมการ, ตัวแก้สมการเชิงเลข, ตรวจพื้นที่ทำงาน)
-- `app.py` — route `/fet`, แปลงหน่วย, สร้างกราฟ SVG
-- `templates/fet.html` — Web UI ภาษาไทย + ภาพวงจร SVG
-- `tests/test_fet.py`, `tests/test_fet_app.py` — เทสต์ 29 ตัว ครอบคลุม EE01–EE09, cutoff, triode, อินพุตผิด, และลิงก์ GET ที่ส่งค่าผ่าน query string
-- `docs/validation.md` — ตารางผลตรวจ EE01–EE09
-
-รันเทสต์ทั้งหมด (BJT 40 + FET 25):
+### Browser acceptance (B1–B8)
 
 ```powershell
-.\.venv\Scripts\python -m pytest -q
+python -m pip install -r requirements-dev.txt
+python -m flask --app app run --port 5000   # in one terminal
+python tests/browser_acceptance.py          # in another
+```
+
+The script drives an installed Chrome through Playwright, asserts the B1–B8
+checks, writes `docs/validation-results.json` and captures screenshots into
+`docs/captures/`.
+
+> This is a local Playwright script, **not** the Playwright MCP integration.
+> Playwright MCP was not available in this environment, so no MCP results are
+> claimed.
+
+### Browser acceptance results (B1–B8)
+
+All **31 checks passed** on the latest commit.
+
+| Case | Check | Expected | Observed | Status |
+| --- | --- | --- | --- | --- |
+| B1 | Fixed bias IC | ≈ 4.708 mA | 4.708 mA | PASS |
+| B1 | Emitter bias IC | ≈ 3.314 mA | 3.314 mA | PASS |
+| B1 | Divider bias IC | ≈ 1.230 mA | 1.23 mA | PASS |
+| B2 | Run status | Success | Success | PASS |
+| B2 | VB | ≈ 2.004 V | 2.004 V | PASS |
+| B2 | VCE | ≈ 7.754 V | 7.754 V | PASS |
+| B2 | IC | ≈ 1.324 mA | 1.324 mA | PASS |
+| B2 | Region | Active | Active | PASS |
+| B2 | Engine provenance | ngspice + run id + model | ngspice Run … +2 more ngspice-47 Model QN3904 | PASS |
+| B2 | Netlist visible | Q1 vc vb ve QN3904 | present | PASS |
+| B3 | IC follows analytical (±8 %) | 0.946 mA ± 8 % | 0.919 mA (2.9 % off) | PASS |
+| B3 | VCE follows analytical (±0.2 V) | 8.495 V ± 0.2 V | 8.591 V | PASS |
+| B3 | Result differs from defaults | VCE ≠ 7.754 V | 8.591 V vs 7.754 V | PASS |
+| B4 | Frequency points | > 100 | 301 | PASS |
+| B4 | Gain + phase series | 2 | 2 | PASS |
+| B4 | Gain at 1 kHz | +4.89 dB | +4.89 dB | PASS |
+| B4 | Low corner fL | 1.786 Hz | 1.786 Hz | PASS |
+| B4 | High corner fH | 128.7 MHz | 128.7 MHz | PASS |
+| B5 | Vin peak | 10 mV | 10 mV | PASS |
+| B5 | Vout peak | 17.594 mV | 17.594 mV | PASS |
+| B5 | Phase inversion | กลับเฟส 180° | กลับเฟส 180° | PASS |
+| B5 | Waveform series | 2 | 2 | PASS |
+| B6 | Vout doubles at 20 mV | ≈ 35.188 mV | 35.186 mV | PASS |
+| B6 | Vin follows input | ≈ 20 mV | 19.999 mV | PASS |
+| B7 | Error state shown | Error | Error | PASS |
+| B7 | No successful result | 0 | 0 | PASS |
+| B7 | Message explains RE | range message | RE (kΩ): ต้องอยู่ระหว่าง 0.001 – 100 | PASS |
+| B8 | Desktop 1280 px overflow | 0 px | 0 px | PASS |
+| B8 | Mobile 390 px overflow | 0 px | 0 px | PASS |
+| B8 | Mobile AC overflow | 0 px | 0 px | PASS |
+| ALL | No browser console errors | none | none | PASS |
+
+Results and screenshots: [`docs/validation.md`](docs/validation.md),
+[`docs/validation-results.json`](docs/validation-results.json),
+[`docs/captures/`](docs/captures/).
+
+## 7. Scope and known limitations
+
+In scope:
+
+* one reference CE voltage-divider circuit;
+* real DC, AC and transient analysis;
+* all three analytical Lab 3 bias modes on `/bias`.
+
+Out of scope (deliberately not implemented):
+
+* free-form circuit editor or arbitrary topologies;
+* AC/transient for every bias mode;
+* FET support;
+* a self-written SPICE solver;
+* animated circuit overlays;
+* deployment.
+
+Other limitations:
+
+* the shipped `QN3904` card is generic, not a measured device;
+* the analytical comparison is a first-order DC model, so a few percent of
+  difference from SPICE is expected and is shown, not hidden;
+* transient amplitudes are measured after dropping the first 40 % of the run to
+  avoid startup transients, so very short runs are less accurate.
+
+## 8. Project layout
+
+```
+app.py                     Flask routes, validation, comparison rows
+dc_bias.py                 Lab 3 analytical bias models
+spice_engine.py            ngspice discovery, netlists, subprocess runner, parsers
+run.cmd                    Windows launcher (finds Python + ngspice, sets port)
+templates/base.html        Shared header, nav, engine chip, favicon
+templates/index.html       Lab 4 simulator UI
+templates/bias.html        Lab 3 analytical bias UI
+static/style.css           Styling and responsive rules
+static/app.js              Tabs, live input bindings, SVG chart renderer
+tests/test_lab04.py        Analytical, netlist, validation, ngspice tests
+tests/browser_acceptance.py Playwright B1–B8 acceptance + screenshots
+docs/validation.md         Acceptance report with PASS/FAIL and evidence
+docs/captures/             Screenshots referenced by the report
 ```

@@ -1,0 +1,190 @@
+ 
+ ENG29 2121 | Lab 02 — First DC Bias Web App 
+ ENG29 2121 · COMPUTER PROGRAMMING FOR ELECTRICAL ENGINEERS · 2/2569
+ LAB 02 · Building the First BJT DC Bias Web App
+ นักศึกษาพัฒนา Web Application จริงด้วย OpenCode + Superpowers ให้ครบกระบวนการ Brainstorm → Plan → Code → Test → Review → GitHub และจบคาบด้วยเว็บไซต์คำนวณ DC Bias ที่เปิดใช้งานผ่าน Browser ได้
+ ชั้นปีที่ 2 วิศวกรรมไฟฟ้า 1 ชั่วโมงบรรยาย + 3 ชั่วโมงปฏิบัติการ Python + Flask · Multi-file Web App 
+ 01 / THE FINAL PROJECT VISION
+ ภาพเป้าหมายสุดท้ายของรายวิชา
+ ภาพด้านล่างเป็น ภาพแนวคิดของระบบ Virtual Transistor Laboratory เมื่อจบภาคการศึกษา เพื่อให้นักศึกษาเห็นว่าชิ้นงานเล็ก ๆ ที่สร้างแต่ละสัปดาห์จะนำมาประกอบเป็นระบบเดียวอย่างไร ภาพนี้ ไม่ใช่ภาพหน้าจอของแอปพลิเคชันที่พัฒนาเสร็จแล้ว และไม่ได้ยืนยันว่าตัวเลขในภาพผ่านการจำลองจริง 
+ FINAL PROJECT CONCEPT — เป้าหมายปลายภาค: Common Emitter Virtual Lab เลือก Fixed Bias, Emitter Bias (มี/ไม่มี C_E Bypass) และ Voltage Divider Bias พร้อม Function Generator, DC/AC simulation, กราฟและ Overlay Animation บนวงจร
+ Lab 2 สร้างเฉพาะส่วนแรกของภาพนี้: แผงกรอกค่าชิ้นส่วน + ปุ่ม Calculate DC Bias + การแสดง VB, VE, VC, VCE, IC ผ่าน Flask/Python Backend พร้อมการทดสอบ ส่วน Bias Types อื่น, Knob, AC, Transient และ Overlay Animation จะค่อย ๆ เพิ่มในสัปดาห์ถัดไป
+ หมายเหตุ: UI/สี/องค์ประกอบในภาพเป็นเพียง Design Target เพื่อสื่อวิสัยทัศน์ ไม่จำเป็นต้องลอกเลียนทุกพิกเซล นักศึกษาเลือกการจัดหน้าจอและโครงสร้าง Web App ของตนเองได้
+ 01B / THIS WEEK'S TARGET PREVIEW
+ ภาพตัวอย่างหน้าจอเป้าหมายของ Lab 2: BJT DC Bias Web App
+ ภาพต่อไปนี้แสดง ตัวอย่างหน้าจอที่นักศึกษาอาจพัฒนาให้ใช้งานได้ภายใน Lab 2 ซึ่งมีขอบเขตเล็กกว่าภาพ Virtual Lab ปลายภาคด้านบนอย่างชัดเจน นักศึกษาออกแบบรูปลักษณ์ของตนเองได้ ไม่จำเป็นต้องทำให้เหมือนภาพทุกจุด
+ LAB 02 · ROUGH TARGET UI — เป้าหมายที่นักศึกษาควรทำให้เห็นผลในคาบ: ฟอร์มค่าอุปกรณ์ → Flask/Python Backend คำนวณ → แสดงค่า DC Bias พร้อมหน่วยและคำเตือนของแบบจำลอง
+ สิ่งที่ต้องทำให้สำเร็จ: Web App เปิดใน Browser ผ่าน http://127.0.0.1:5000/ ได้จริง, รับ VCC, R1, R2, RC, RE, β, VBE , คำนวณ VB, VE, VC, VCE, IC ด้วย Python Backend ไม่ใช่ตัวเลขที่เขียนค้างไว้ใน HTML และมี Automated Tests พร้อม GitHub Commit/Push
+ ภาพใช้เพื่อสื่อแนวคิดเท่านั้น: ค่าตัวเลขบนหน้าจอเป็นค่าประกอบภาพ ไม่ใช่คำตอบอ้างอิงหรือผลการจำลองที่ตรวจสอบแล้ว นักศึกษาต้องคำนวณผลจากสมการและข้อมูลอินพุตจริง ตรวจสอบด้วยตนเอง และแสดงข้อจำกัดเมื่อแบบจำลอง Forward-Active ใช้ไม่ได้ ส่วนภาพวงจรและความสวยงามของ UI เป็นแนวทาง ไม่ใช่เงื่อนไขว่าต้องเหมือนภาพทุกพิกเซล
+ 02 / INSTALL & VERIFY THE TOOLCHAIN
+ ติดตั้ง Git, OpenCode Desktop (IDE) และ Superpowers
+ ช่วงเริ่ม Lab นักศึกษาจะติดตั้งและตรวจความพร้อมของเครื่องมือที่จะใช้ตลอดภาคการศึกษา Git → OpenCode Desktop → Superpowers Plugin รวมทั้งตรวจว่าเครื่องมี Python สำหรับรัน Flask Web Application แล้ว
+ การเตรียมก่อนเข้าห้อง: นักศึกษาสามารถดาวน์โหลดตัวติดตั้งและเข้าสู่บัญชี GitHub / AI Provider ล่วงหน้าได้ เพื่อให้เวลา 40 นาทีช่วงต้นคาบใช้ตรวจและแก้ปัญหาเครื่องมือ หากต้องดาวน์โหลดใหม่ทั้งหมดหรือมีปัญหาสิทธิ์ติดตั้ง อาจต้องใช้เวลานอกคาบเพิ่มเติม
+ 2.1 ติดตั้ง Git และตั้งค่าการบันทึก Commit
+ ดาวน์โหลด Git สำหรับระบบปฏิบัติการที่ใช้จาก Git — Official Downloads (Windows/macOS/Linux) แล้วติดตั้งตามตัวเลือกปกติ โดย Windows สามารถเปิด Git Bash หรือ PowerShell ได้
+ เปิด Terminal แล้วตรวจว่า Git ใช้งานได้: git --version 
+ ตั้งชื่อ/อีเมลสำหรับ Commit และตรวจว่าบัญชี GitHub สามารถเข้าถึง Repository ของ Lab 1 ได้ โดยใช้อีเมลของนักศึกษาเอง ไม่ใช้ค่าตัวอย่างแทนข้อมูลจริง
+ git --version
+git config --global user.name "Student Name"
+git config --global user.email "student@example.com"
+git config --global --get user.name
+git config --global --get user.email 
+ ตรวจสอบโครงงานด้วย git status หลังเปิด Repository ในเครื่องแล้ว หากใช้คอมพิวเตอร์คนละเครื่องกับ Lab 1 ให้ใช้ git clone <YOUR_REPO_HTTPS_URL> ตามบทเรียน GitHub เดิม
+ 2.2 ติดตั้ง OpenCode IDE (Desktop App) และเชื่อม AI Model
+ เข้า OpenCode — Official Download แล้วเลือก OpenCode Desktop ให้ตรงระบบปฏิบัติการ: Windows x64, macOS หรือ Linux (.deb/.rpm). ใน Lab นี้ใช้ OpenCode Desktop ที่มีหน้าต่างกราฟิก เป็นหลัก ไม่ใช่หน้าจอ Command Line/TUI; สำหรับผู้ที่ใช้ VS Code อยู่แล้วมี IDE Extension เป็นทางเลือก แต่ไม่ได้จำเป็นต่อ Lab นี้
+ ติดตั้งและเปิดแอป เลือกเปิด Project Folder ที่จะพัฒนา Web App ไม่เลือกเปิดไฟล์ HTML เพียงไฟล์เดียว
+ ตั้งค่า/เชื่อม AI Model Provider ที่บัญชีนักศึกษาใช้งานได้ แล้วทดลองส่งข้อความสั้นให้ Agent ตอบกลับ เพื่อยืนยันการเชื่อมต่อก่อนเริ่มโครงงาน
+ เปิดส่วน Terminal หรือเครื่องมือ Run ของระบบที่ใช้ และตรวจ Python: python --version (Linux/macOS บางเครื่องใช้ python3 --version ). หากไม่มี Python ให้นักศึกษาติดตั้ง Python 3 ตามคู่มือเครื่องห้อง Lab ก่อนเริ่มสร้าง Flask App
+ การตรวจเวอร์ชัน OpenCode: ดูใน About/Settings ของ OpenCode Desktop; หากติดตั้ง CLI ควบคู่กันแล้วสามารถใช้ opencode --version ได้ แต่คำสั่งนี้ไม่จำเป็นต้องมีสำหรับ Desktop-only installation
+ 2.3 ติดตั้ง Superpowers สำหรับ OpenCode (ไม่ใช่สำหรับ ChatGPT หรือ AI IDE ตัวอื่น)
+ จาก GitHub: obra/superpowers และ Superpowers for OpenCode การติดตั้งสำหรับ OpenCode จะทำผ่าน Plugin Configuration ซึ่งทำให้ Agent ค้นพบ Skills ได้ในตัว IDE โดยไม่ต้องคัดลอกโฟลเดอร์ Skill ด้วยมือ
+ เปิดไฟล์ตั้งค่า OpenCode ของนักศึกษา: โดยทั่วไป ~/.config/opencode/opencode.json (macOS/Linux) หรือ %USERPROFILE%\.config\opencode\opencode.json (Windows). หากไม่มีให้สร้างไฟล์ JSON นี้ได้; หากมีอยู่แล้วให้ เพิ่มเฉพาะรายการ Plugin โดยคงค่า Model/Provider เดิมไว้
+ ตรวจเวอร์ชัน ก่อนเลือกคีย์ต่อไปนี้: OpenCode V1 ใช้ plugin แต่ OpenCode V2 (ต้องเป็น 2.0.4 หรือใหม่กว่า) ใช้ plugins . เลือกตัวอย่างที่ตรงกับเวอร์ชัน เพียงแบบเดียว ; อย่าใส่ทั้งสองคีย์ซ้ำกัน
+ OpenCode V1 OpenCode V2 (2.0.4+) 
+ {
+ "plugin": [
+ "superpowers@git+https://github.com/obra/superpowers.git"
+ ]
+} {
+ "plugins": [
+ "superpowers@git+https://github.com/obra/superpowers.git"
+ ]
+} 
+ บันทึกไฟล์ตั้งค่าแล้ว ปิดและเปิด OpenCode Desktop ใหม่ ให้ Plugin ติดตั้งและ Register Skills. ระบบต้องมีอินเทอร์เน็ตในการดาวน์โหลด Plugin ครั้งแรก และอาจต้องใช้เวลาเพิ่มเติมเมื่อมีปัญหาเครือข่าย/สิทธิ์ติดตั้ง
+ ตรวจสอบ Superpowers: เปิด Session ใหม่ใน OpenCode IDE แล้วถามว่า Tell me about your superpowers หรือ Use the skill tool to list skills and load brainstorming. ต้องพบ Skill เช่น brainstorming , writing-plans , executing-plans หรือ subagent-driven-development . ถ้าไม่พบ ให้ตรวจเวอร์ชัน คีย์ Plugin, Restart และ Config/Logs ตามคู่มือ ไม่ควรเริ่มกิจกรรม Brainstorm โดยที่ Skill ยังไม่ถูกโหลดจริง
+ วิธีติดตั้งที่เป็นทางการอีกแบบ: นักศึกษาสามารถเปิด OpenCode แล้วสั่งให้ Agent อ่าน คำแนะนำติดตั้งจาก GitHub (.opencode/INSTALL.md) ก่อนให้ Agent แก้ไฟล์ตั้งค่า โดยนักศึกษาต้องตรวจว่า Configuration ที่ Agent เขียนตรงกับ OpenCode รุ่นที่ใช้อยู่
+ 2.4 Checklist ก่อนเริ่มทำงานจริง
+ Git: git --version GitHub: Repo เปิดได้ OpenCode Desktop: ส่งข้อความได้ Superpowers: โหลด brainstorming ได้ Python: python --version 
+ Git และ OpenCode Desktop เป็นโปรแกรมที่ติดตั้งลงเครื่องนักศึกษา ส่วน Superpowers คือ Plugin/Skills สำหรับ OpenCode; การปรากฏชื่อ Skill ใน ChatGPT หรือ AI IDE ตัวอื่นไม่ได้พิสูจน์ว่า Skill ทำงานใน OpenCode Desktop แล้ว
+ 03 / DELIVERABLE & LEARNING OUTCOMES
+ เป้าหมายที่ต้องทำให้สำเร็จในคาบนี้
+ โจทย์: พัฒนา Flask Web Application สำหรับวงจรขยาย BJT Common Emitter แบบ Voltage-Divider Bias โดยรับค่า VCC , R1 , R2 , RC , RE , β และ VBE ผ่านหน้าเว็บ แล้วให้ Python Backend คำนวณ DC Operating Point และส่งค่ากลับมาแสดงใน Browser
+ Browser แสดงฟอร์ม Flask รับ HTTP Request Python คำนวณ Tests ตรวจความถูกต้อง GitHub เก็บประวัติ 
+ นักศึกษาจะสามารถอธิบายความแตกต่างของ Frontend / Backend / Template / Static Resources / HTTP Request และ Source Code ทางวิศวกรรมได้ โดยใช้ AI ช่วยสร้าง แต่ต้องเป็นผู้ตรวจสอบทั้งโค้ดและผลการคำนวณเอง
+ ขอบเขต Week 2: DC Bias เท่านั้น ไม่ต้องทำ Bode Plot, Transient, Signal Generator หรือ Overlay Animation ในคาบนี้ และไม่ต้องสร้าง SPICE Solver เอง
+ 04 / HOW A REAL WEB APP WORKS
+ โครงสร้าง Web App ที่แยกหลายไฟล์ ไม่ใช่ HTML ไฟล์เดียว
+ ภาพที่ 2 · Data Flow: Browser → Flask Route → DC Bias Module → Results; Template/CSS แยกจาก Python
+ ใน Lab นี้แนะนำ **Flask** เพราะเรียนรู้การทำ Web App ที่มี Python Backend ได้ตรงไปตรงมา นักศึกษาจะเห็นว่าไฟล์ .html เป็นเพียง Template ที่ Server นำมาแสดง ไม่ใช่ตัวโปรแกรมคำนวณทั้งหมด
+ transistor-simulator/
+├── app.py # Flask application & HTTP routes
+├── dc_bias.py # independent engineering calculations
+├── templates/
+│ └── index.html # input form + DC results (Jinja)
+├── static/
+│ └── style.css # responsive layout and presentation
+├── tests/
+│ ├── test_dc_bias.py # unit tests for engineering logic
+│ └── test_web.py # Flask HTTP route tests
+├── requirements.txt # Flask and necessary dependencies
+├── README.md # install/run instructions
+├── AGENTS.md # AI coding conventions
+└── docs/
+ ├── design-note.md
+ ├── validation.md
+ └── reflection.md 
+ งานของแต่ละส่วน: app.py รับ Request และเรียกฟังก์ชันคำนวณ, dc_bias.py ไม่ควรรู้จัก HTML/HTTP, templates/index.html แสดง Form/Results โดยไม่ฝังสมการฟิสิกส์, static/style.css ดูแลหน้าตาเว็บ และ tests/ ตรวจโค้ดทั้งเชิงวิศวกรรมและ HTTP
+ สำคัญ: Web App ที่นักศึกษาสร้างต้องเปิดผ่าน Local Web Server เช่น http://127.0.0.1:5000/ ไม่ใช่การ Double-click เปิดไฟล์ index.html ด้วย file:// เพราะต้องให้ Request ไปคำนวณใน Python Backend
+ 05 / REAL SUPERPOWERS WORKFLOW
+ Superpowers จะพานักศึกษาไปจาก Brainstorm ถึง Build อย่างไร
+ ภาพที่ 3 · Workflow และ Timebox ของ Lab 2 (อิงการทำงานของ Superpowers for OpenCode)
+ ขั้นตอนจริงตาม Superpowers: brainstorming ถามและเสนอทางเลือก → นักศึกษายืนยัน/อนุมัติ Design → สร้าง Design Doc → writing-plans ทำ Implementation Plan → นักศึกษาตรวจ Plan และเลือกวิธีดำเนินการ → executing-plans หรือ subagent-driven-development พัฒนาแบบทีละงานพร้อม Testing/Review
+ สำคัญ: Superpowers สามารถแนะนำให้ไปขั้น Writing Plans ต่อเองหลังการอนุมัติแบบ แต่ไม่ได้หมายความว่า AI จะเขียนโค้ดทุกอย่างทันทีโดยไม่ต้องได้รับการตรวจ/อนุมัติแผน หาก Skill ยังถามหรือรอการยืนยัน นักศึกษาจะต้องตอบและตัดสินใจเอง ไม่ใช้คำสั่งทั่วไปเพื่อข้าม Design Gate
+ ใน Lab นี้กำหนด Scope ไว้แคบมาก คือ Flask Web App สำหรับ DC Bias เท่านั้น นักศึกษาจึงควรตอบคำถามเฉพาะสิ่งที่จำเป็นต่อการเริ่มพัฒนาและตรวจรับ Web App; ถ้า Agent เสนอ Features ที่เกินเวลา ให้ลดขอบเขตแทนการขยายเวลา Brainstorming
+ 06 / ENGINEERING REQUIREMENTS
+ แบบจำลองและเงื่อนไขทางไฟฟ้า
+ ให้เริ่มจากวงจร NPN Common Emitter แบบ Voltage-Divider Bias: R1 ต่อ VCC–Base, R2 ต่อ Base–Ground, RC ต่อ VCC–Collector, RE ต่อ Emitter–Ground ใน Phase นี้ใช้ Forward-Active Approximation (β คงที่และ VBE คงที่) เพื่อสร้าง Web App ชิ้นแรกได้ภายในคาบ
+ ข้อมูลเข้า ข้อมูลออก หลักการตรวจสอบ 
+ VCC [V], R1/R2/RC/RE [Ω], β, VBE [V] VB, VE, VC, VCE [V] และ IC [mA]; ควรแสดง IB/IE ได้ด้วย ต้องมีหน่วยกำกับ และแปลง kΩ เป็น Ω ให้สอดคล้องก่อนคำนวณ 
+ ค่าอุปกรณ์ผิดหรือไม่ครบ ข้อความแจ้งข้อผิดพลาดที่อ่านได้ R ≤ 0, β ≤ 0, VCC ≤ 0, missing/non-numeric 
+ ค่าอยู่นอกสมมติฐาน Active Region Warning ไม่อ้างว่าเป็นผลจำลองที่แม่นยำ กรณี VTH ≤ VBE หรือ VCE ต่ำใกล้ saturation ต้องแจ้งข้อจำกัด 
+ สมการอ้างอิง: VTH = VCC × R2 / (R1+R2) , RTH = R1R2/(R1+R2) , IB = (VTH−VBE)/(RTH+(β+1)RE) , IC=βIB , IE=(β+1)IB , VE=IE·RE , VB=VE+VBE , VC=VCC−IC·RC และ VCE=VC−VE 
+ ข้อมูลทดลองเริ่มต้น: VCC=12 V, R1=100 kΩ, R2=22 kΩ, RC=2.2 kΩ, RE=1 kΩ, β=100, VBE=0.70 V. นักศึกษาจะคำนวณอ้างอิงอย่างอิสระและใช้ตรวจผลจากเว็บ
+ แบบจำลองเริ่มต้นนี้ไม่ใช่ ngspice; ผล DC Bias ที่อยู่นอกสมมติฐาน Forward Active ต้องแสดงข้อจำกัดและไม่แสดงเป็นค่าที่เชื่อถือได้โดยปราศจาก Warning
+ 07 / LAB ACTIVITIES — 180 MINUTES
+ ติดตั้งเครื่องมือ แล้วพัฒนา Web App ที่รันได้ภายในคาบ
+ นาที กิจกรรม สิ่งที่นักศึกษาทำ หลักฐาน 
+ 0–40 Tool Installation ติดตั้ง Git, OpenCode Desktop และ Superpowers Plugin สำหรับ OpenCode; ตรวจการเชื่อม AI Model, Python และ GitHub Git Version + OpenCode Session + Skill available 
+ 40–55 Superpowers Brainstorming เริ่มจาก Prompt เดียว กำหนด Scope DC Bias Web App, สมมติฐาน และ Requirements ขั้นต่ำ; อนุมัติ Design ที่เหมาะกับเวลาคาบ Short Design Spec 
+ 55–70 Writing Plans & Plan Review ให้ Skill สร้าง Implementation Plan ต่อหลังอนุมัติ Design; อ่านและปรับงานย่อย/Tests; เลือกวิธี Execute ตามที่ Skill เสนอ Reviewed Implementation Plan 
+ 70–145 Execute / Build ให้ Agent พัฒนา Flask multi-file Web App ตามแผนแบบทีละ Task; นักศึกษาตรวจ Diff/ผลรัน; ทดลองเปิดเว็บเป็นระยะ Working DC Bias Web App 
+ 145–170 Engineering Verification & Review ตรวจ DC Bias กับค่าคำนวณอิสระ, invalid input, warning, Flask HTTP tests, แก้ข้อผิดพลาดและทดสอบซ้ำ Browser Demo + Test Logs 
+ 170–180 GitHub ตรวจสิ่งที่จะ Commit/Push, บันทึกการเปลี่ยนแปลง, ส่ง URL และ Reflection GitHub URL + Commit SHA 
+ การบริหารเวลา: หากการติดตั้งกินเวลามากกว่าช่วง 0–40 นาที ให้นักศึกษาที่เตรียมเครื่องล่วงหน้าหรือมีเครื่องมือพร้อมเริ่มกิจกรรมได้ก่อน ส่วนที่ติดตั้งไม่สำเร็จให้ใช้เครื่องห้อง Lab/คู่มือเตรียมเครื่องเพิ่มเติม ไม่ลดเกณฑ์การทำ Web App และ Tests
+ บรรยาย 1 ชั่วโมง
+ 15 นาที: Toolchain และบทบาทของ Git/OpenCode Desktop/Superpowers; 15 นาที: Design Approval → Writing Plans → Execute; 15 นาที: Flask Web App Architecture; 15 นาที: BJT DC Bias Model และ Validation
+ 08 / USING SUPERPOWERS NATIVELY
+ Prompt เริ่มต้นเพียงครั้งเดียว แล้วทำตาม Workflow ของ Skill
+ หลังตรวจว่า Superpowers Plugin ทำงานใน OpenCode Desktop ได้แล้ว ให้เริ่มด้วย Prompt ด้านล่าง ครั้งเดียว จากนั้นตอบคำถามและตรวจผลตามลำดับที่ Skill นำทาง ไม่จำเป็นต้องเปิด Session ใหม่หรือคัดลอก Prompt สำหรับ Plan และ Build แยกทุกขั้น
+ Initial Prompt · เริ่มกิจกรรม Brainstorming
+ Use the Superpowers brainstorming skill to help us design the smallest
+working BJT Common-Emitter DC Bias web app for ENG29 2121.
+We have a short lab. The deliverable is a real Flask web application:
+- separate Python engineering logic, Flask routes, HTML templates, CSS and tests
+- input: VCC, R1, R2, RC, RE, beta, VBE
+- output: DC operating point with units, validation and region warnings
+- compare results with an independent engineering calculation
+- no AC, transient, full circuit editor or FET in this lab
+Ask only essential questions and keep the design minimal.
+Present the design for our approval before implementation.
+After design approval, follow your normal Superpowers workflow to
+write an implementation plan, let us review the plan and choose an
+execution approach. Then execute approved tasks with tests/reviews.
+We need a running localhost demonstration and GitHub commit today. 
+ ขั้นที่ 1 · ระหว่าง Brainstorming
+ ให้นักศึกษา ตอบคำถามด้วยความเข้าใจของตนเอง และกำหนดเกณฑ์ตรวจรับที่ทำได้จริง หาก AI เสนอ Function Generator, Bode Plot, Transient หรือ UI ตกแต่งเต็มรูปแบบ ให้นักศึกษาบอกให้ลด Scope กลับมาที่ DC Bias เท่านั้น เมื่อ AI แสดง Design ให้ตรวจว่า Backend คำนวณเองจริงหรือไม่ แล้วจึงอนุมัติ
+ ขั้นที่ 2 · เมื่อ Superpowers เสนอ Writing Plans
+ หลัง Design ผ่านการทบทวน Superpowers จะนำไปสู่ writing-plans ให้ตรวจแผนที่สร้างว่าแบ่งงานตามความรับผิดชอบของไฟล์และมี Tests อย่างเหมาะสม โดยไม่ขอให้ AI เขียนแผนยาวที่ไม่มีโอกาสพัฒนาจบในคาบ หากมีขั้นที่ไม่จำเป็นให้ขอให้ตัดออกแล้วตรวจแผนใหม่
+ ขั้นที่ 3 · เมื่อ Skill ขอให้เลือกวิธี Execute
+ Superpowers อาจให้เลือก Subagent-driven หรือ Native/Executing Plans ขึ้นกับเวอร์ชันและเครื่องมือที่ OpenCode ใช้ นักศึกษาสามารถเลือกวิธีที่พร้อมใช้งาน โดยต้องตรวจ Diff, Test และ Report ของแต่ละงาน ไม่ให้ AI ข้ามขั้นการอนุมัติหรืออ้างว่า Test ผ่านโดยไม่รันจริง
+ ขั้นที่ 4 · รันโปรแกรมและทดสอบผลด้วยตนเอง
+ python -m venv .venv
+# Activate .venv for your OS: Windows PowerShell .venv\Scripts\Activate.ps1
+# or Linux/macOS: source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m flask --app app run --debug
+# Open http://127.0.0.1:5000/ in your browser
+# In another terminal from the same environment:
+python -m unittest discover -s tests -v 
+ ข้อควรทราบ: Flask Debug Server ใช้เฉพาะเครื่องพัฒนา ไม่เปิดเผยให้เครือข่ายสาธารณะ; ไม่ Commit .venv/ , .env , API Keys หรือ Credentials. ก่อน Push ให้ตรวจ git status และ git diff --staged ว่าไฟล์ตรงกับที่ตั้งใจส่ง
+ เป้าหมายการเรียนรู้: นักศึกษาเห็นกระบวนการจริงที่ Skill บังคับให้มี Design/Plan Approval แต่ยังสามารถบริหาร Scope ให้จบด้วย Flask Web App ที่แสดงผล DC Bias และผ่าน Tests ภายในคาบ
+ 09 / ACCEPTANCE TESTS & DEMONSTRATION
+ เกณฑ์ตรวจรับผลงานที่ต้องแสดงใน Browser
+ รายการตรวจ ความสำเร็จที่มองเห็นและทดสอบได้ 
+ A1 · GET / เปิดเว็บผ่าน localhost ได้และเห็นหน้า Input Form; HTTP 200 
+ A2 · POST /calculate หรือ POST / กรอกค่าตัวอย่างแล้ว Server เรียก Python คำนวณและแสดงผล DC Bias ใน HTML (ไม่ใช้ค่าฮาร์ดโค้ด) 
+ A3 · Engineering Reference VB, VE, VC, VCE, IC สอดคล้องกับการคำนวณอิสระภายใต้แบบจำลองเดียวกัน 
+ A4 · Validation R≤0, β≤0 หรือข้อมูลไม่ใช่ตัวเลข: แสดง Error ชัดเจน ไม่ทำให้หน้าเว็บล้ม 
+ A5 · Outside Active Region คำเตือนกรณี Cutoff หรือ Saturation; ไม่รายงานว่า Approximation ใช้ได้ 
+ A6 · Unit + HTTP Tests อย่างน้อย 3 Automated Tests ที่ตรวจ Engineering Math และอย่างน้อย 1 Test ผ่าน Flask test client 
+ A7 · GitHub Reproducibility คลอน Repository แล้วติดตั้ง dependencies / รันเว็บ / รัน Tests ตาม README ได้ 
+ Minimum Demo เมื่อจบ Lab: เปิดเว็บ → ป้อน VCC และค่าตัวต้านทาน → กด Calculate DC Bias → เห็นค่า DC Bias พร้อมหน่วย → ทดลองกรอกค่าผิดแล้วเห็น Error → แสดง Test Log → แสดง GitHub Commit ล่าสุด
+ 10 / SUBMISSION & RUBRIC
+ ไฟล์และหลักฐานที่ส่ง
+ นักศึกษาส่ง Repository URL และ Commit SHA ผ่าน Moodle โดยมีไฟล์ฝั่ง Server, Templates, CSS, Logic, Tests และ README ครบ พร้อมภาพหน้าจอเว็บที่คำนวณสำเร็จและ Test Log. เปิดดูเว็บจาก Repository อย่างเดียวไม่เพียงพอ ต้องรันผ่าน Python Server ตาม README
+ เกณฑ์ประเมิน คะแนน 
+ Brainstorm + Planning ได้ขอบเขตสมเหตุสมผล 1 
+ Flask Web App เปิดผ่าน Browser รับและแสดงผลได้ (multi-file / backend) 3 
+ DC Bias ถูกหลักวงจร มีหน่วยและสมมติฐานชัดเจน 2 
+ Automated Tests + Input Validation + Warning 2 
+ Review Code, GitHub Commit/Push, README และ Reflection 2 
+ รวม 10 
+ คำถามรายบุคคล: เหตุใดการเปิด templates/index.html ตรง ๆ จึงไม่เท่ากับการรัน Flask? ฟอร์มส่งข้อมูลไป Python อย่างไร? แก้สมการใน dc_bias.py แล้วต้องแก้ HTML หรือไม่? ทำไมผลใน Region ที่แบบจำลองใช้ไม่ได้จึงต้องมี Warning?
+ 11 / NEXT LABS
+ ระบบที่เริ่มจาก DC Bias จะพัฒนาไปถึงภาพเป้าหมายอย่างไร
+ สัปดาห์ Vertical Slice / Milestone 
+ W2 Web App DC Bias (Voltage Divider) พร้อม Logic/Tests/GitHub 
+ W3 ปรับโครงสร้างรองรับ Bias Templates เพิ่ม เช่น Fixed Bias, Emitter Bias และการทดสอบ 
+ W4 ยกระดับความสมจริงของ DC Analysis ด้วย SPICE/ngspice และ DC Load Line 
+ W5 AC Small-Signal / Gain / Bode Plot 
+ W6 Transient / Signal Generator Inputs / Amplitude–Frequency Controls 
+ W7 พัฒนา Interactive Schematics และ DC/AC Overlay Design 
+ W8 BJT Verification & Validation, Export / Quality Gate 
+ W9–10 FET เป็นงานต่อยอดตามเวลาที่เหลือและผลการตรวจรับ BJT 
+ W11 Final Showcase + Validation Report 
+ ภาพเป้าหมายแสดงระบบ Common Emitter ที่มีฟังก์ชันหลายส่วน ส่วนกำหนดเวลาอาจปรับตามความสมบูรณ์ของแต่ละ Lab แต่ต้องรักษาหลักการ ทุกสัปดาห์จบด้วยระบบที่ใช้ได้บางส่วน พร้อม Tests และ GitHub Commit 
+ 12 / OPTIONAL DOCUMENTATION
+ เอกสารประกอบ
+ Flask Project Layout , Quickstart: Routes, Templates and Static Files และ Testing Flask Applications รวมถึง OpenCode Desktop , OpenCode Configuration , Superpowers Installation for OpenCode , Superpowers OpenCode Guide และ Git Downloads 
+ เอกสาร Lab ฉบับนี้เป็น HTML แบบไฟล์เดียวเพื่อใช้เผยแพร่บน Moodle แต่ โปรแกรมที่นักศึกษาต้องสร้างเป็น Web Application หลายไฟล์ ซึ่งมี Python Server ทำงานจริง 
+ ENG29 2121 · Lab 02 · 2/2569 · Student Handout · Uploaded as a standalone Moodle HTML document 

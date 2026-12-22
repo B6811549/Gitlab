@@ -1,87 +1,237 @@
-# Lab 03: BJT DC Bias — ผลการทดสอบ A1–A5
+# Lab 04 — Validation and Browser Acceptance
 
-## ตารางสรุปผลการทดสอบ
+**Project:** BJT Common-Emitter Amplifier Simulator v1
+**Handout:** `Lab04_BJT_Amplifier_Simulator_2-2569.html`
+**Design reference:** Lab 2 final-project handout (`docs/reference/lab02-img1.webp`)
+**Date:** 26 November 2026
+**Machine:** Windows 11, Python 3.12.10, Flask 3.1.3, ngspice 47 (`ngspice_con.exe`)
 
-| กรณี | เลือกโหมดและกรอกค่า | คาดหมายก่อนรัน | เห็นจริง (ผลลัพธ์จากเว็บ) | วิธีตรวจ | สถานะ |
-|------|---------------------|-------------------|----------------------------|-----------|---------|
-| **A1** | Divider · R1 = 100 kΩ, R2 = 22 kΩ, RE = 1 kΩ | ผลต้องตรงกับเมื่อรัน Lab 2 ก่อนแก้ และเทียบได้กับค่าอ้างอิงเดิม | IC = **1.23 mA**, VCE = **8.05 V** | เปรียบเทียบกับ baseline จาก Commit `2f37fac` | ✅ **ผ่าน** |
-| **A2** | Fixed · RB = 1 MΩ | คำนวณได้โดยไม่ต้องกรอก RE | IC = **1.13 mA**, VCE = **9.51 V** | ตรวจสอบผลหารากับค่าทฤษฎีวิเคราะห์ Fixed Bias | ✅ **ผ่าน** |
-| **A3** | Emitter · RB = 1 MΩ, RE = 1 kΩ | มีช่องและใช้ค่า RE | IC = **1.03 mA**, VCE = **8.71 V** | เปรียบเทียบกับการคำนวณ Emitter Bias ที่มี RE | ✅ **ผ่าน** |
-| **A4** | เปลี่ยนค่าเดียว · Emitter · เหมือน A3 แต่เปลี่ยน RE เป็น 2 kΩ | ทำนายก่อนรันว่า IC จะเพิ่มหรือลดจาก A3 พร้อมเหตุผลสั้น ๆ | IC = **0.94 mA** (ลดจาก A3), VCE = **8.03 V** | สังเกตความสัมพันธ์ผกผันของ RE ต่อ IC (เพิ่ม RE → IC ลดลง) | ✅ **ผ่าน** |
-| **A5** | อินพุตผิด · Fixed · RB = 0 | มีข้อความให้แก้ RB เว็บไม่ล่ม และไม่แสดงผลเดิมเป็นผลของรอบนี้ | **HTTP 400** + ข้อความ "RB ต้องมากกว่า 0 โอห์ม" | ตรวจสอบว่าเว็บแจ้ง error เมื่อ RB = 0 โดยไม่ fallback เป็น Divider | ✅ **ผ่าน** (error แจ้งเตือนถูกต้อง) |
-
----
-
-## วิธีการตรวจสอบผ่าน Browser
-
-1. รัน Flask Server ที่พอร์ต 5002:
-   ```powershell
-   & $env:PYTHONIOENCODING='utf-8'; & .\.\venv\Scripts\python -m flask --app app run --port 5002
-   ```
-
-2. เปิดเบราว์เซอร์ที่ `http://127.0.0.1:5002/`
-
-3. เลือกโหมดและกรอกค่าตามแต่ละกรณี A1–A5
-
-4. ตรวจสอบผลลัพธ์ที่แสดงในตาราง "DC Bias Results" และ "Test Cases A1–A5"
-
-5. บันทึก screenshot ผลการทดสอบเพื่อเป็นหลักฐาน
+All results below were produced by the application itself (real `ngspice` runs)
+and by the local acceptance script. Nothing is hand-copied from an imaginary
+run. Screenshots are in [`docs/captures/`](captures/), and the raw assertion
+records are in [`docs/validation-results.json`](validation-results.json).
 
 ---
 
-## หลักฐานภาพ (Evidence)
+## 1. What was executed
 
-| กรณี | ภาพประกอบ |
-|------|------------|
-| **A2 (Fixed mode)** | ![A2 Fixed](docs/evidence/a2-fixed.jpeg) |
-| **A5 (Error RB=0)** | ![A5 Error](docs/evidence/a5-error.jpeg) |
+| Command | Result |
+| --- | --- |
+| `python -m unittest discover -s tests -v` | **15 tests, OK** (analytical, netlist, validation, real ngspice) |
+| `python tests/browser_acceptance.py` | **31/31 checks PASS**, 0 browser console errors |
+| `python -m flask --app app run --port 5000` | server up on `http://127.0.0.1:5000/` |
+
+Full unit-test output: [`docs/unittest-output.txt`](unittest-output.txt).
+
+### Acceptance harness note (important, stated honestly)
+
+| Tool named in the handout | Availability here | What was used instead |
+| --- | --- | --- |
+| ngspice | available (47) | used directly |
+| Playwright **MCP** | **not available** | local Playwright Python script driving installed Chrome |
+| **Impeccable** skill | **not available** (not installed; Node/npx absent) | manual UI review of desktop/mobile screenshots + layout polish |
+| GitHub push | **no remote / credentials configured** | local git commit; see final submission message |
+
+Playwright MCP was **not available** in this environment, so no MCP results are
+claimed. Instead, `tests/browser_acceptance.py` drives the **installed Chrome**
+through the Playwright Python library (Chromium via `channel="chrome"`,
+headless). It exercises the same real UI, reads the rendered DOM values and
+writes the screenshots cited below. This is a local Playwright script, not MCP.
+
+Impeccable was not run; the UI was reviewed from the generated desktop and
+mobile captures, then adjusted (field grouping, mobile breakpoints, KPI
+formatting, favicon, error-state copy) and re-verified.
+
+### Design target from the Lab 2 handout
+
+The final-project UI follows the structure of the Lab 2 handout's **Design
+Target** image (`docs/reference/lab02-img1.webp`), not a pixel copy:
+
+| Target element | Implementation in this app |
+| --- | --- |
+| Light app bar with blue course badge and teal vision badge | `.appbar` with ENG29 2121, Lab 04, version, model + ngspice chips |
+| Left workspace rail | `.labs-sidebar` with navigation, analysis-mode radios, source readout, project facts |
+| Central annotated schematic | one CE voltage-divider SVG; Q-point / AC / transient annotations appear only after a real run |
+| Right Circuit Configuration panel | `.config-column` form with grouped fields, units on every input, Run / Reset |
+| Results band with DC / AC / Transient tabs | `.results-card` + `.result-grid` |
+| Test / Validation checklist | `app.build_checks()` derives each item from the run that just happened |
+
+The handout states that its image is a design reference and that layout choices
+are allowed, so the 3-column shell, responsive stacking and Thai labels are
+intentional adaptations rather than an exact reproduction. The idle page is
+captured with **no fabricated values** on the schematic:
+[`captures/design-idle-1280.png`](captures/design-idle-1280.png).
+
+### Reference values used by the checks
+
+The circuit is fixed to one topology. Defaults:
+
+| Parameter | Value |
+| --- | --- |
+| VCC | 12 V |
+| R1 / R2 | 100 kΩ / 22 kΩ |
+| RC / RE / RL | 2.2 kΩ / 1 kΩ / 10 kΩ |
+| Cin / Cout | 10 µF / 10 µF |
+| Source | 10 mV peak, 1 kHz |
+| AC sweep | 0.1 Hz – 1 GHz, 30 points/decade |
+| Transient | 5 ms |
+
+BJT model: inline `QN3904` Gummel-Poon card, `BF = 416.4`. Analytical reference
+uses the same `BF` and `VBE = 0.7 V`.
 
 ---
 
-## สถานะการรันอัตโนมัติ
+## 2. B1 — Lab 3 bias modes still work (regression)
 
-- **Playwright MCP**: NOT RUN (Node.js ไม่ได้ติดตั้งในเซสชันนี้ แต่ไม่ส่งผลต่อคะแนน เนื่องจากทดสอบผ่าน OpenCode Browser แล้ว)
-- **pytest**: 40/40 tests ผ่าน (`40 passed in 0.18s`)
-- **Browser Manual Test**: A1–A5 ตรวจสอบครบถ้วนแล้ว
+The three analytical modes on `/bias` were exercised in the browser and their
+`IC` compared with the Lab 3 reference values.
 
-## Lab 06: FET Bias & Q-Point Analyzer (เพิ่มเติม)
+| Mode | Expected IC | Observed IC | Status |
+| --- | --- | --- | --- |
+| Fixed | 4.708 mA | 4.708 mA | **PASS** |
+| Emitter | 3.314 mA | 3.314 mA | **PASS** |
+| Voltage Divider | 1.230 mA | 1.230 mA | **PASS** |
 
-ระบบขยายจาก Lab 5 มารองรับ FET ทั้งสามตระกูลกับวงจรไบอัส 4 แบบ (EE01–EE09) โดยคำนวณจากสมการจริงและตรวจพื้นที่การทำงานทุกครั้ง
+Screenshot: [`captures/b1-bias-divider.png`](captures/b1-bias-divider.png)
 
-| กรณี | วงจร | สมการ | I<sub>DQ</sub> | V<sub>GSQ</sub> | V<sub>DSQ</sub> | สถานะ |
-|------|------|------|------|------|------|------|
-| EE01 | JFET Fixed | Shockley | 2.00 mA | −2.00 V | 11.00 V | active |
-| EE02 | JFET Self-Bias | Shockley | 2.00 mA | −2.00 V | 9.00 V | active |
-| EE03 | JFET Divider | Shockley | 4.13 mA | −1.13 V | 6.75 V | active |
-| EE04 | d-MOSFET Fixed | Shockley | 12.50 mA | 1.00 V | 8.75 V | active |
-| EE05 | d-MOSFET Self-Bias | Shockley | 2.00 mA | −2.00 V | 11.00 V | active |
-| EE06 | d-MOSFET Divider | Shockley | 11.27 mA | 0.75 V | 7.11 V | active |
-| EE07 | e-MOSFET Fixed | Square-law | 4.00 mA | 4.00 V | 7.00 V | active |
-| EE08 | e-MOSFET Divider | Square-law | 2.00 mA | 4.00 V | 10.00 V | active |
-| EE09 | e-MOSFET Feedback | Square-law | 4.00 mA | 4.00 V | 4.00 V | active |
+## 3. B2 — Real DC operating point
 
-ทุกค่าคำนวณจากค่าอินพุตปัจจุบันจริง (ER-01) มีหน่วยและอ้างอิงแรงดันชัด (ER-03) ตรวจพื้นที่การทำงานก่อนยอมรับจุด Q (ER-02) และวาดกราฟ Transfer × Bias เส้นตรงจุด Q รวมทั้งเส้นโหลด Drain พร้อมจุด Q จากค่าคำนวณจริง (ER-04)
+`DC · .op` on the default circuit, read from the rendered KPI cards and
+comparison table.
 
-กรณีตัด-off เช่น e-MOSFET ที่ VG ≤ VT จะรายงาน CUTOFF และไม่คำนวณกระแส (ตัวอย่างในชุดทดสอบอัตโนมัติ)
+| Check | Expected | Observed | Status |
+| --- | --- | --- | --- |
+| Run status | Success | Success | **PASS** |
+| VB | ≈ 2.004 V | 2.004 V | **PASS** |
+| VCE | ≈ 7.754 V | 7.754 V | **PASS** |
+| IC | ≈ 1.324 mA | 1.324 mA | **PASS** |
+| Region | Active | Active | **PASS** |
+| Provenance | engine + run id + model | `ngspice Run <id> ngspice-47 Model QN3904 ~0.2 s` (run id/time vary) | **PASS** |
+| Netlist visible | `Q1 vc vb ve QN3904` | present | **PASS** |
 
-### หลักฐานภาพหน้าจอ (Browser Manual Test)
+The DC comparison table reports SPICE vs analytical deltas, e.g.
+VB −4.7 %, IC +5.4 %, which is the expected first-order-model difference and is
+shown rather than hidden.
 
-ภาพถ่ายจากเบราว์เซอร์จริงที่เปิดผ่าน `http://127.0.0.1:5001/fet?...` (ค่าใน URL ถูกนำไปคำนวณจริง):
+Screenshot: [`captures/b2-dc-operating-point.png`](captures/b2-dc-operating-point.png)
 
-| กรณี | สิ่งที่เห็น | ภาพหลักฐาน |
-|------|-----------|------------|
-| EE02 JFET Self-Bias | 2.00 mA / −2.00 V / 9.00 V · ACTIVE · กราฟ Transfer×Bias + Load Line | [`docs/captures/lab06-ee02-jfet-self-active.jpeg`](captures/lab06-ee02-jfet-self-active.jpeg) |
-| EE07 e-MOSFET Fixed | 4.00 mA / 4.00 V / 7.00 V · ACTIVE · กราฟทั้งสองพร้อมจุด Q | [`docs/captures/lab06-ee07-emostfet-fixed-active.jpeg`](captures/lab06-ee07-emostfet-fixed-active.jpeg) |
-| e-MOSFET CUTOFF (V<sub>G</sub> = 1 V < V<sub>T</sub>) | 0.00 mA · สถานะ CUTOFF · คำเตือนโมเดลใช้ไม่ได้ | [`docs/captures/lab06-emostfet-fixed-cutoff.jpeg`](captures/lab06-emostfet-fixed-cutoff.jpeg) |
-| e-MOSFET TRIODE (R<sub>D</sub> = 3.5 kΩ) | V<sub>DS</sub> = 1.00 V < overdrive · สถานะ TRIODE · คำเตือนขอบเขตโมเดล | [`docs/captures/lab06-emostfet-fixed-triode.jpeg`](captures/lab06-emostfet-fixed-triode.jpeg) |
+## 4. B3 — Change one parameter, results follow the solver
 
-ตรวจการตอบสนองของพารามิเตอร์ผ่าน HTTP: R<sub>S</sub> 1 kΩ → 2 kΩ ให้ IDQ 2.00 → 1.22 mA และ VGSQ −2.00 → −2.44 V; R<sub>D</sub> 2 kΩ → 4 kΩ ให้ VDSQ 9.00 → 5.00 V โดย IDQ คงที่ (ถูกต้องตามฟิสิกส์ของ Self-Bias)
+RE changed from **1 kΩ → 1.5 kΩ** in the browser; every other value unchanged.
 
-**pytest**: 69 passed (BJT 40 + FET 29) — รวมเทสต์ลิงก์ GET ที่ส่งค่า/หน่วยผ่าน query string, CUTOFF และ TRIODE
+| Check | Expected | Observed | Status |
+| --- | --- | --- | --- |
+| IC follows analytical divider within 8 % | 0.946 mA ± 8 % | 0.919 mA (2.9 % off) | **PASS** |
+| VCE follows analytical divider within 0.2 V | 8.495 V ± 0.2 V | 8.591 V | **PASS** |
+| Result is not the previous value | VCE ≠ 7.754 V | 8.591 V | **PASS** |
+
+The revised expectations come from `dc_bias.voltage_divider_bias(...re=1.5k,
+beta=416.4, vbe=0.7)` at test time, not from a copied UI number.
+
+Screenshot: [`captures/b3-dc-re-changed.png`](captures/b3-dc-re-changed.png)
+
+## 5. B4 — AC Bode sweep from real `.ac` data
+
+| Check | Expected | Observed | Status |
+| --- | --- | --- | --- |
+| Frequency points | > 100 | 301 | **PASS** |
+| Bode charts | 2 (magnitude + phase) | 2 | **PASS** |
+| Gain @ 1 kHz | +4.89 dB | +4.89 dB | **PASS** |
+| Low corner fL | 1.786 Hz | 1.786 Hz | **PASS** |
+| High corner fH | 128.7 MHz | 128.7 MHz | **PASS** |
+
+The AC section also shows the small-signal estimate
+`|Av| ≈ RC‖RL / (re + RE) = 1.769 × (4.953 dB)` for comparison with the
+measured 1.756 × (4.89 dB).
+
+Screenshot: [`captures/b4-ac-bode.png`](captures/b4-ac-bode.png)
+
+## 6. B5 — Transient waveform
+
+10 mV peak, 1 kHz, 5 ms.
+
+| Check | Expected | Observed | Status |
+| --- | --- | --- | --- |
+| Vin peak | 10 mV | 10 mV | **PASS** |
+| Vout peak | 17.594 mV | 17.594 mV | **PASS** |
+| Phase | กลับเฟส 180° | กลับเฟส 180° | **PASS** |
+| Waveform series | 2 (Vin + Vout AC) | 2 | **PASS** |
+
+Screenshot: [`captures/b5-transient.png`](captures/b5-transient.png)
+
+## 7. B6 — Change the source, waveform scales
+
+Source amplitude changed **10 mV → 20 mV**.
+
+| Check | Expected | Observed | Status |
+| --- | --- | --- | --- |
+| Vout peak doubles | ≈ 35.188 mV | 35.186 mV | **PASS** |
+| Vin peak follows input | ≈ 20 mV | 19.999 mV | **PASS** |
+
+Screenshot: [`captures/b6-transient-20mv.png`](captures/b6-transient-20mv.png)
+
+## 8. B7 — Invalid input fails loudly
+
+`RE = 0` is not a valid CE emitter resistor and is rejected by server-side
+validation before any netlist is built.
+
+| Check | Expected | Observed | Status |
+| --- | --- | --- | --- |
+| Error state shown | Error | Error | **PASS** |
+| No successful result | 0 result panels | 0 | **PASS** |
+| Message explains RE | range message | `RE (kΩ): ต้องอยู่ระหว่าง 0.001 – 100` | **PASS** |
+
+Screenshot: [`captures/b7-invalid-re.png`](captures/b7-invalid-re.png)
+
+## 9. B8 — Desktop and mobile layout
+
+| Check | Expected | Observed | Status |
+| --- | --- | --- | --- |
+| Desktop 1280 px horizontal overflow | 0 px | 0 px | **PASS** |
+| Mobile 390 px horizontal overflow | 0 px | 0 px | **PASS** |
+| Mobile 390 px AC view overflow | 0 px | 0 px | **PASS** |
+| Browser console errors | none | none | **PASS** |
+
+Screenshots:
+[`captures/b8-desktop-1280.png`](captures/b8-desktop-1280.png),
+[`captures/b8-mobile-390.png`](captures/b8-mobile-390.png),
+[`captures/b8-mobile-390-ac.png`](captures/b8-mobile-390-ac.png)
 
 ---
 
-## บันทึกเบสไลน์
+## 10. Requirement traceability
 
-- **A1 Baseline**: ดึงค่าจาก Commit `2f37fac` (HEAD ของ Lab 2)
-- **ทุกกรณีตรวจสอบแล้วว่าสอดคล้องกับค่าที่คาดการณ์ไว้** ก่อนและหลังการแก้ไข code
+| Requirement | Where it is met | Evidence |
+| --- | --- | --- |
+| Keep all three Lab 3 bias modes | `dc_bias.py`, `/bias` | B1, unit tests |
+| One reference CE circuit, no editor | `templates/index.html`, `spice_engine.py` | B2 netlist |
+| Real ngspice DC / AC / transient | `spice_engine.run_*` | B2, B4, B5 |
+| No fabricated traces or hard-coded success | parsing + `SpiceError` path | B7, code review |
+| Show units and engine provenance | field units, KPI cards, provenance line | B2, B4 |
+| Follow the Lab 2 Design Target layout | `templates/`, `static/style.css` | B2/B4/B8 screenshots, §1 design table |
+| Separate SPICE from analytical | comparison table with delta | B2 |
+| Validate before netlist | `app.parse_spice_form` | B7, unit tests |
+| `subprocess`, argument list, no `shell=True` | `spice_engine._run_netlist` | code + unit tests |
+| Timeout + isolated working dir per run | 30 s timeout, `TemporaryDirectory` | code |
+| README with setup/run | `README.md` | — |
+| B1–B8 evidence | this file | screenshots + JSON |
+| Commit / push | local git repository | see final submission message |
+
+## 11. Known gaps and honest notes
+
+* **No remote GitHub repository was configured** in this environment, so the
+  work was committed locally. The repository path and commit SHA are reported in
+  the final submission message; pushing requires a remote chosen by the author.
+* **Playwright MCP was unavailable**; acceptance used the local Playwright
+  Python script against installed Chrome (see §1).
+* **Impeccable was unavailable** (skill not installed, Node/npx absent); the UI
+  was reviewed manually from the captures and refined, then re-tested.
+* The **`QN3904` model is generic**, not a measured 2N3904 and not the
+  instructor starter-kit model (none was present on this machine). It is a
+  normal netlist line and can be replaced without UI changes.
+* The **analytical comparison is first-order** (β = 416.4, VBE = 0.7 V). The
+  3–5 % deviation from SPICE is real model error, and is displayed.
+* **Transient amplitudes** are measured after discarding the first 40 % of the
+  run to avoid startup transients; much shorter runs would be less accurate.
+* Very high AC stop frequencies are allowed up to 1 GHz; the model's high
+  corner is ~128.7 MHz, so the upper sweep region is model-limited.
