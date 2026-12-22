@@ -64,6 +64,21 @@
 
 กรณีตัด-off เช่น e-MOSFET ที่ VG ≤ VT จะรายงาน CUTOFF และไม่คำนวณกระแส (ตัวอย่างในชุดทดสอบอัตโนมัติ)
 
+### หลักฐานภาพหน้าจอ (Browser Manual Test)
+
+ภาพถ่ายจากเบราว์เซอร์จริงที่เปิดผ่าน `http://127.0.0.1:5001/fet?...` (ค่าใน URL ถูกนำไปคำนวณจริง):
+
+| กรณี | สิ่งที่เห็น | ภาพหลักฐาน |
+|------|-----------|------------|
+| EE02 JFET Self-Bias | 2.00 mA / −2.00 V / 9.00 V · ACTIVE · กราฟ Transfer×Bias + Load Line | [`docs/captures/lab06-ee02-jfet-self-active.jpeg`](captures/lab06-ee02-jfet-self-active.jpeg) |
+| EE07 e-MOSFET Fixed | 4.00 mA / 4.00 V / 7.00 V · ACTIVE · กราฟทั้งสองพร้อมจุด Q | [`docs/captures/lab06-ee07-emostfet-fixed-active.jpeg`](captures/lab06-ee07-emostfet-fixed-active.jpeg) |
+| e-MOSFET CUTOFF (V<sub>G</sub> = 1 V < V<sub>T</sub>) | 0.00 mA · สถานะ CUTOFF · คำเตือนโมเดลใช้ไม่ได้ | [`docs/captures/lab06-emostfet-fixed-cutoff.jpeg`](captures/lab06-emostfet-fixed-cutoff.jpeg) |
+| e-MOSFET TRIODE (R<sub>D</sub> = 3.5 kΩ) | V<sub>DS</sub> = 1.00 V < overdrive · สถานะ TRIODE · คำเตือนขอบเขตโมเดล | [`docs/captures/lab06-emostfet-fixed-triode.jpeg`](captures/lab06-emostfet-fixed-triode.jpeg) |
+
+ตรวจการตอบสนองของพารามิเตอร์ผ่าน HTTP: R<sub>S</sub> 1 kΩ → 2 kΩ ให้ IDQ 2.00 → 1.22 mA และ VGSQ −2.00 → −2.44 V; R<sub>D</sub> 2 kΩ → 4 kΩ ให้ VDSQ 9.00 → 5.00 V โดย IDQ คงที่ (ถูกต้องตามฟิสิกส์ของ Self-Bias)
+
+**pytest**: 69 passed (BJT 40 + FET 29) — รวมเทสต์ลิงก์ GET ที่ส่งค่า/หน่วยผ่าน query string, CUTOFF และ TRIODE
+
 ---
 
 ## บันทึกเบสไลน์

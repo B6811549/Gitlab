@@ -333,10 +333,9 @@ def _read_fet_units(source):
         posted = source.get(f"{field}_unit")
         if posted in allowed:
             units[field] = posted
-        elif "Ω" in allowed:
-            units[field] = "Ω"
         else:
-            units[field] = allowed[0]
+            # ถ้าไม่ได้ระบุหน่วย ให้ใช้หน่วยเริ่มต้นเดียวกับที่ UI แสดง (เช่น kΩ ไม่ใช่ Ω)
+            units[field] = DEFAULT_FET_UNITS.get(field, allowed[0])
     return units
 
 
@@ -587,7 +586,13 @@ def fet_index():
                          fet_type, bias_mode), 400
     fields = _fet_active_fields(fet_type, bias_mode)
     defaults_subset = {k: FET_DEFAULTS[k] for k in fields}
-    units_subset = {k: DEFAULT_FET_UNITS[k] for k in fields}
+    # รองรับลิงก์แชร์กรณีตัวอย่าง (EE01–EE09): ค่าที่ส่งมาทาง query string จะทับค่าเริ่มต้น
+    for field in fields:
+        supplied = (request.args.get(field) or "").strip()
+        if supplied:
+            defaults_subset[field] = supplied
+    units_all = _read_fet_units(request.args)
+    units_subset = {k: units_all[k] for k in fields}
     values, errors = fet.validate_fet_inputs(
         _apply_fet_units(defaults_subset, units_subset, fields), fields)
     return _render_fet_page(defaults_subset, units_subset, errors,

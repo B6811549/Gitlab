@@ -62,3 +62,61 @@ python -m venv .venv
 - Commit โค้ดหลักของ Lab 03: `00e6ed4` (`fix: show active mode fields in the browser`)
 - ส่วนที่ AI ช่วย: ร่างสูตรและฟังก์ชัน `analyze_fixed_bias()` / `analyze_emitter_bias()` ใน `bjt.py`, การเลือกโหมดและแปลงหน่วยใน `app.py`, ปรับ `templates/index.html` (ฟอร์ม, SVG ต่อวงจรตามโหมด, การซ่อน/แสดงช่อง)
 - ส่วนที่นักศึกษาตรวจเอง: ค่าอ้างอิง A1–A5 คำนวณด้วยมือ, กรอกฟอร์มและอ่านผลผ่านเบราว์เซอร์จริง, ตรวจว่าโหมด Divider ให้ผลเดิม และโหมดไม่รู้จัก/อินพุตผิดแสดง error
+
+## Lab 06: FET Bias & Q-Point Analyzer (ENG29 2121)
+
+ต่อยอดจากแอป BJT เดิม (Lab 5) โดยไม่แก้หน้าหรือสูตรของ BJT — เพิ่มหน้า `/fet`
+สำหรับวิเคราะห์จุดทำงานดีซีของ FET ครอบคลุม **3 ตระกูล × 4 วงจรไบอัส = EE01–EE09**
+
+| ตระกูล FET | สมการกระแส | วงจรไบอัสที่รองรับ |
+|---|---|---|
+| JFET (n-channel) | Shockley: I<sub>D</sub> = I<sub>DSS</sub>(1 − V<sub>GS</sub>/V<sub>P</sub>)² | Fixed, Self-Bias, Voltage-Divider |
+| d-MOSFET (depletion) | Shockley (ใช้ได้ทั้ง V<sub>GS</sub> ลบ/บวก) | Fixed, Self-Bias, Voltage-Divider |
+| e-MOSFET (enhancement) | Square-law: I<sub>D</sub> = K(V<sub>GS</sub> − V<sub>T</sub>)² | Fixed, Voltage-Divider, Drain-to-Gate Feedback |
+
+เงื่อนไขการทำงาน: ตัด-off เมื่อ V<sub>GS</sub> ≤ V<sub>T</sub> (e-MOSFET) หรือ V<sub>GS</sub> ≤ V<sub>P</sub> (JFET/d-MOSFET)
+ระบบตรวจพื้นที่การทำงาน (`active` / `triode` / `cutoff`) และแสดงคำเตือนภาษาไทยพร้อมความหมายทางวงจร
+
+**ผลลัพธ์ที่แสดง**: I<sub>DQ</sub> (mA), V<sub>GSQ</sub>, V<sub>DSQ</sub>, V<sub>G</sub>, V<sub>S</sub>, V<sub>D</sub> (V)
+พร้อมสมการที่ใช้จริง, สถานะการทำงาน และคำเตือน
+
+**กราฟ** (สร้างฝั่งเซิร์ฟเวอร์เป็น inline SVG จากค่าคำนวณจริง ไม่ใช้ไลบรารีเพิ่ม):
+1. Transfer Characteristic × Bias Line พร้อมจุดตัด Q
+2. DC Drain Load Line พร้อมจุด Q
+
+### วิธีรัน
+
+```powershell
+cd C:\Users\B6811549\Desktop\Gitlab
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python -m flask --app app run --port 5000
+```
+
+- BJT (Lab 5): เปิด `http://127.0.0.1:5000/`
+- FET (Lab 06): เปิด `http://127.0.0.1:5000/fet`
+
+ตัวอย่าง URL ตรงไปกรณี EE07 (e-MOSFET Fixed Bias, 4.00 mA / 4.00 V / 7.00 V):
+
+```
+http://127.0.0.1:5000/fet?fet_type=emostfet&bias_mode=fixed&vdd=15&rd=2&vt=2&k=1&vg=4
+```
+
+> ค่าที่ส่งมาทาง query string จะถูกนำไปกรอกและคำนวณทันที ถ้าไม่ระบุหน่วยจะใช้หน่วยเริ่มต้นตาม UI (V, kΩ, mA, mA/V²)
+
+> **สำคัญ**: เลขพอร์ตใน URL ต้องตรงกับ `--port` ที่รัน ถ้าเปิด `127.0.0.1:5001` แต่รันที่ 5000 จะขึ้น `ERR_CONNECTION_REFUSED`
+> และต้องเปิดหน้าต่าง terminal ค้างไว้ระหว่างใช้งาน (ปิด terminal = เซิร์ฟเวอร์หยุด)
+
+### ไฟล์ที่เกี่ยวข้อง
+
+- `fet.py` — ตรรกะคำนวณบริสุทธิ์ (สมการ, ตัวแก้สมการเชิงเลข, ตรวจพื้นที่ทำงาน)
+- `app.py` — route `/fet`, แปลงหน่วย, สร้างกราฟ SVG
+- `templates/fet.html` — Web UI ภาษาไทย + ภาพวงจร SVG
+- `tests/test_fet.py`, `tests/test_fet_app.py` — เทสต์ 29 ตัว ครอบคลุม EE01–EE09, cutoff, triode, อินพุตผิด, และลิงก์ GET ที่ส่งค่าผ่าน query string
+- `docs/validation.md` — ตารางผลตรวจ EE01–EE09
+
+รันเทสต์ทั้งหมด (BJT 40 + FET 25):
+
+```powershell
+.\.venv\Scripts\python -m pytest -q
+```
