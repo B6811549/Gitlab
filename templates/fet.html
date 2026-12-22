@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lab 06: FET Bias & Q-Point Analyzer — ENG29 2121</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="page">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5"/>
+          <path d="M2 12l10 5 10-5"/>
+        </svg>
+      </span>
+      <div>
+        <h1>FET Bias &amp; Q-Point Analyzer</h1>
+        <p>ENG29 2121 – N-channel JFET / d-MOSFET / e-MOSFET DC Bias (EE01–EE09)</p>
+      </div>
+    </div>
+    <span class="course">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/>
+      </svg>
+      <span>Computer Programming for<br>Electrical Engineers</span>
+    </span>
+  </header>
+
+  <main class="layout">
+
+    <!-- ========== Input Parameters ========== -->
+    <section class="card">
+      <h2>
+        <span class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M5 12h14M12 5v14"/>
+          </svg>
+        </span>
+        ค่าอินพุตและวงจรไบอัส
+      </h2>
+
+      <form method="post" action="{{ url_for('fet_calculate') }}">
+        <!-- ชนิด FET -->
+        <div class="field-row mode-row">
+          <label for="fet_type">
+            <span class="symbol">อุปกรณ์</span>
+            <span class="caption">เลือกชนิด FET</span>
+          </label>
+          <div class="control">
+            <select id="fet_type" name="fet_type">
+              {% for t_id, t_label in fet_types %}
+                <option value="{{ t_id }}" {% if fet_type == t_id %}selected{% endif %}>
+                  {{ t_label }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <!-- วงจรไบอัส -->
+        <div class="field-row mode-row">
+          <label for="bias_mode">
+            <span class="symbol">วงจร</span>
+            <span class="caption">เลือกโหมดไบอัส</span>
+          </label>
+          <div class="control">
+            <select id="bias_mode" name="bias_mode">
+              {% for m_id, m_label in fet_bias_modes %}
+                <option value="{{ m_id }}" {% if bias_mode == m_id %}selected{% endif %}>
+                  {{ m_label }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        {% for field in fields %}
+          <div class="field-row"
+               data-types="{{ field.types | join(',') if field.types else 'all' }}"
+               data-modes="{{ field.modes | join(',') }}"
+               {% if field.name not in active_fields %}style="display:none"{% endif %}>
+            <label for="{{ field.name }}">
+              <span class="symbol">{{ field.symbol|safe }}</span>
+              <span class="caption">({{ field.caption }})</span>
+            </label>
+            <div class="control">
+              <input id="{{ field.name }}" name="{{ field.name }}" type="text"
+                     inputmode="decimal" value="{{ form.get(field.name, '') }}"
+                     {% if errors.get(field.name) %}aria-describedby="{{ field.name }}-error"{% endif %}>
+              <select name="{{ field.name }}_unit" aria-label="{{ field.caption }} หน่วย">
+                {% for unit in field.units %}
+                  <option value="{{ unit }}"
+                    {% if units[field.name] == unit %}selected{% endif %}>{{ unit }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            {% if errors.get(field.name) %}
+              <p class="error" id="{{ field.name }}-error">{{ errors[field.name] }}</p>
+            {% endif %}
+          </div>
+        {% endfor %}
+
+        {% if errors.get("_form") %}
+          <p class="form-error" role="alert">{{ errors["_form"] }}</p>
+        {% elif errors %}
+          <p class="result-mode">อุปกรณ์: <strong>{{ fet_type_label }}</strong> · วงจร: <strong>{{ bias_mode_label }}</strong></p>
+        {% endif %}
+
+        <button type="submit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="3" width="16" height="18" rx="2"/>
+            <path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M16 15h0M8 19h2M12 19h2M16 19h0"/>
+          </svg>
+          คำนวณจุด Q
+        </button>
+      </form>
+    </section>
+
+    <!-- ========== ภาพวงจร ========== -->
+    <section class="card">
+      <h2>
+        <span class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" fill="none"/>
+            <path d="M12 6v4M12 14v4M6 12h4M14 12h4"/>
+          </svg>
+        </span>
+        ภาพวงจรไบอัส
+      </h2>
+
+      <svg class="schematic" viewBox="0 0 400 340" role="img"
+           aria-label="วงจรไบอัส {{ fet_type_label }} แบบ {{ bias_mode_label }}">
+        <!-- ขอบเขต -->
+        <rect x="20" y="20" width="360" height="300" fill="none" stroke="#ccdce5"/>
+
+        <!-- VDD rail -->
+        <line x1="90" y1="50" x2="310" y2="50" class="wire"/>
+        <circle cx="200" cy="50" r="3.5" class="node-dot"/>
+        <text x="212" y="44" class="node-label">V<tspan baseline-shift="sub" font-size="0.7em">DD</tspan> = {{ form.vdd }} {{ units.vdd }}</text>
+        <line x1="200" y1="50" x2="200" y2="80" class="wire"/>
+
+        {% if bias_mode == "fixed" %}
+        <!-- RG: VDD -> Gate -->
+        <line x1="200" y1="80" x2="200" y2="105" class="wire"/>
+        <rect x="192" y="105" width="16" height="55" class="res"/>
+        <text x="150" y="122" class="part">R<tspan baseline-shift="sub" font-size="0.7em">G</tspan></text>
+        <line x1="200" y1="160" x2="200" y2="185" class="wire"/>
+
+        <!-- RD: VDD -> Drain -->
+        <line x1="310" y1="50" x2="310" y2="80" class="wire"/>
+        <rect x="302" y="80" width="16" height="55" class="res"/>
+        <text x="322" y="97" class="part">R<tspan baseline-shift="sub" font-size="0.7em">D</tspan></text>
+        <text x="322" y="113" class="value">{{ form.rd }} {{ units.rd }}</text>
+        <line x1="310" y1="135" x2="310" y2="185" class="wire"/>
+
+        {% elif bias_mode == "self" %}
+        <!-- RD -->
+        <line x1="310" y1="50" x2="310" y2="80" class="wire"/>
+        <rect x="302" y="80" width="16" height="55" class="res"/>
+        <text x="322" y="97" class="part">R<tspan baseline-shift="sub" font-size="0.7em">D</tspan></text>
+        <text x="322" y="113" class="value">{{ form.rd }} {{ units.rd }}</text>
+        <line x1="310" y1="135" x2="310" y2="185" class="wire"/>
+
+        <!-- Gate ถึงกราวด์ -->
+        <line x1="200" y1="80" x2="200" y2="105" class="wire"/>
+        <line x1="200" y1="105" x2="90" y2="105" class="wire"/>
+        <line x1="90" y1="105" x2="90" y2="320" class="wire"/>
+
+        <!-- RS: Source -> ground -->
+        <line x1="200" y1="255" x2="200" y2="265" class="wire"/>
+        <rect x="192" y="265" width="16" height="55" class="res"/>
+        <text x="150" y="282" class="part">R<tspan baseline-shift="sub" font-size="0.7em">S</tspan></text>
+        <text x="150" y="298" class="value">{{ form.rs }} {{ units.rs }}</text>
+        <line x1="200" y1="320" x2="200" y2="320" class="wire"/>
+
+        {% elif bias_mode == "divider" %}
+        <!-- Divider R1, R2 -->
+        <line x1="310" y1="50" x2="310" y2="80" class="wire"/>
+        <rect x="302" y="80" width="16" height="55" class="res"/>
+        <text x="322" y="97" class="part">R<tspan baseline-shift="sub" font-size="0.7em">1</tspan></text>
+        <text x="322" y="113" class="value">{{ form.r1 }} {{ units.r1 }}</text>
+        <line x1="310" y1="135" x2="310" y2="185" class="wire"/>
+        <rect x="302" y="185" width="16" height="55" class="res"/>
+        <text x="322" y="202" class="part">R<tspan baseline-shift="sub" font-size="0.7em">2</tspan></text>
+        <text x="322" y="218" class="value">{{ form.r2 }} {{ units.r2 }}</text>
+        <line x1="310" y1="240" x2="250" y2="240" class="wire"/>
+        <circle cx="250" cy="240" r="3.5" class="node-dot"/>
+        <line x1="250" y1="240" x2="200" y2="240" class="wire"/>
+
+        <!-- RD -->
+        <line x1="200" y1="50" x2="200" y2="80" class="wire"/>
+        <rect x="192" y="80" width="16" height="55" class="res"/>
+        <text x="222" y="97" class="part">R<tspan baseline-shift="sub" font-size="0.7em">D</tspan></text>
+        <text x="222" y="113" class="value">{{ form.rd }} {{ units.rd }}</text>
+        <line x1="200" y1="135" x2="200" y2="185" class="wire"/>
+
+        <!-- RS -->
+        <line x1="200" y1="255" x2="200" y2="265" class="wire"/>
+        <rect x="192" y="265" width="16" height="55" class="res"/>
+        <text x="222" y="282" class="part">R<tspan baseline-shift="sub" font-size="0.7em">S</tspan></text>
+        <text x="222" y="298" class="value">{{ form.rs }} {{ units.rs }}</text>
+
+        {% elif bias_mode == "feedback" %}
+        <!-- RD: VDD -> Drain -->
+        <line x1="310" y1="50" x2="310" y2="80" class="wire"/>
+        <rect x="302" y="80" width="16" height="55" class="res"/>
+        <text x="322" y="97" class="part">R<tspan baseline-shift="sub" font-size="0.7em">D</tspan></text>
+        <text x="322" y="113" class="value">{{ form.rd }} {{ units.rd }}</text>
+        <line x1="310" y1="135" x2="310" y2="185" class="wire"/>
+
+        <!-- RG: Drain -> Gate (feedback) -->
+        <line x1="310" y1="135" x2="310" y2="160" class="wire"/>
+        <rect x="302" y="160" width="16" height="55" class="res"/>
+        <text x="322" y="177" class="part">R<tspan baseline-shift="sub" font-size="0.7em">G</tspan></text>
+        <line x1="310" y1="215" x2="200" y2="215" class="wire"/>
+        <line x1="200" y1="215" x2="200" y2="185" class="wire"/>
+
+        {% endif %}
+
+        <!-- ตัวอุปกรณ์ FET -->
+        <circle cx="200" cy="200" r="40" class="device"/>
+        <!-- Gate (ซ้ายบนของตัวอุปกรณ์) -->
+        <line x1="165" y1="170" x2="165" y2="185" class="base-bar"/>
+        <line x1="165" y1="177" x2="200" y2="165" class="wire"/>
+        <text x="132" y="162" class="part">G</text>
+        <!-- Drain (ขวาบน) -->
+        <line x1="235" y1="170" x2="235" y2="185" class="base-bar"/>
+        <line x1="235" y1="177" x2="200" y2="165" class="wire"/>
+        <text x="252" y="162" class="part">D</text>
+        <!-- Source (กลางล่าง) -->
+        <line x1="200" y1="215" x2="200" y2="230" class="wire"/>
+        <text x="208" y="242" class="part">S</text>
+        <text x="200" y="262" class="value">{{ fet_type_label }}</text>
+
+        <!-- Ground -->
+        <line x1="90" y1="320" x2="310" y2="320" class="wire"/>
+        <line x1="200" y1="310" x2="200" y2="325" class="wire"/>
+        <line x1="195" y1="325" x2="205" y2="325" class="wire"/>
+        <line x1="198" y1="328" x2="202" y2="328" class="wire"/>
+      </svg>
+      <p class="soft">ภาพประกอบวงจรไบอัสตามชนิดอุปกรณ์และโหมดที่เลือก ขั้ว G/D/S และตัวต้านทานวางตามวงจรจริง</p>
+    </section>
+
+    <!-- ========== ผลลัพธ์ ========== -->
+    <section class="card">
+      <h2>
+        <span class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>
+          </svg>
+        </span>
+        ผลจุดทำงาน Q
+      </h2>
+
+      {% if result %}
+        <p class="result-mode">อุปกรณ์: <strong>{{ result.fet_type }}</strong> · วงจร: <strong>{{ result.bias_mode }}</strong></p>
+        <table class="results">
+          <tbody>
+            <tr><th>I<sub>DQ</sub></th><td>{{ '%.2f'|format(result.idq_ma) }} mA</td></tr>
+            <tr><th>V<sub>GSQ</sub></th><td>{{ '%.2f'|format(result.vgsq_v) }} V</td></tr>
+            <tr><th>V<sub>DSQ</sub></th><td>{{ '%.2f'|format(result.vdsq_v) }} V</td></tr>
+            <tr><th>V<sub>G</sub></th><td>{{ '%.2f'|format(result.vg_v) }} V</td></tr>
+            <tr><th>V<sub>S</sub></th><td>{{ '%.2f'|format(result.vs_v) }} V</td></tr>
+            <tr><th>V<sub>D</sub></th><td>{{ '%.2f'|format(result.vd_v) }} V</td></tr>
+          </tbody>
+        </table>
+
+        <div class="status {{ result.region }}">
+          <span class="status-icon" aria-hidden="true">
+            {%- if result.region == 'active' %}✓{% elif result.region == 'triode' %}!{% else %}×{% endif -%}
+          </span>
+          <div>
+            {% if result.region == 'active' %}
+              <strong>โมเดลใช้ได้ <span class="region-tag">(ACTIVE)</span></strong>
+              <p>VDS = {{ '%.2f'|format(result.vdsq_v) }} V ≥ overdrive (จุดทำงานอยู่ในย่านที่สมการใช้ได้)</p>
+            {% elif result.region == 'triode' %}
+              <strong>ขอบเขตโมเดล <span class="region-tag">(TRIODE)</span></strong>
+              <p>VDS = {{ '%.2f'|format(result.vdsq_v) }} V ต่ำกว่า overdrive ผลอาจใช้ไม่ได้สนิท</p>
+            {% else %}
+              <strong>ตัด-off <span class="region-tag">(CUTOFF)</span></strong>
+              <p>ID = 0 (อุปกรณ์ปิด)</p>
+            {% endif %}
+          </div>
+        </div>
+
+        {% for warning in result.warnings %}
+          <p class="warning">{{ warning }}</p>
+        {% endfor %}
+
+        <p class="soft"><strong>สมการที่ใช้:</strong> {{ result.equation_used }}</p>
+      {% endif %}
+    </section>
+
+    <!-- ========== กราฟ ========== -->
+    <section class="card">
+      <h2>
+        <span class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 12c0-4.41-3.59-8-8-8-1.4 0-2.79.22-4.05.64L9.17 3.24a8 8 0 0 0-13.55-1.46 8 8 0 0 0-1.1 4.06A7.94 7.94 0 0 0 5 12c0 1.61.46 3.09 1.16 4.38 1.17 2.08 3.3 3.43 5.72 3.43 1.48 0 2.86-.5 3.9-1.33l2.25 2.25c1.26-1.22 2.9-2 4.72-2 4.41 0 8-3.59 8-8z"/>
+          </svg>
+        </span>
+        กราฟจุดตัดและจุด Q
+      </h2>
+
+      <div class="two" style="margin-top:10px;">
+        <div class="tile" style="padding:8px;">
+          {{ graph_transfer|safe if graph_transfer else '<p class="soft">กรอกรายละเอียดแล้วกดคำนวณ</p>' }}
+        </div>
+        <div class="tile" style="padding:8px;">
+          {{ graph_loadline|safe if graph_loadline else '<p class="soft">กรอกรายละเอียดแล้วกดคำนวณ</p>' }}
+        </div>
+      </div>
+      <p class="soft">จุด Q = ตัดจุดของเส้นอุปกรณ์กับเส้นเงื่อนไขวงจร (กราฟซ้าย) และอยู่บนเส้นโหลด Drain (กราฟขวา) คำนวณจากค่าอินพุตปัจจุบันจริง</p>
+    </section>
+
+  </main>
+
+  <script>
+    function updateFieldVisibility() {
+      const fetType = document.getElementById('fet_type')?.value;
+      const biasMode = document.getElementById('bias_mode')?.value;
+      if (!fetType || !biasMode) return;
+      document.querySelectorAll('.field-row[data-modes]').forEach(row => {
+        const modes = row.getAttribute('data-modes').split(',');
+        const types = row.getAttribute('data-types');
+        const typeOk = types === 'all' || types.split(',').includes(fetType);
+        row.style.display = (modes.includes(biasMode) && typeOk) ? '' : 'none';
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', updateFieldVisibility);
+    document.getElementById('fet_type')?.addEventListener('change', updateFieldVisibility);
+    document.getElementById('bias_mode')?.addEventListener('change', updateFieldVisibility);
+  </script>
+
+</div>
+</body>
+</html>

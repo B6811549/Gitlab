@@ -44,6 +44,26 @@
 - **pytest**: 40/40 tests ผ่าน (`40 passed in 0.18s`)
 - **Browser Manual Test**: A1–A5 ตรวจสอบครบถ้วนแล้ว
 
+## Lab 06: FET Bias & Q-Point Analyzer (เพิ่มเติม)
+
+ระบบขยายจาก Lab 5 มารองรับ FET ทั้งสามตระกูลกับวงจรไบอัส 4 แบบ (EE01–EE09) โดยคำนวณจากสมการจริงและตรวจพื้นที่การทำงานทุกครั้ง
+
+| กรณี | วงจร | สมการ | I<sub>DQ</sub> | V<sub>GSQ</sub> | V<sub>DSQ</sub> | สถานะ |
+|------|------|------|------|------|------|------|
+| EE01 | JFET Fixed | Shockley | 2.00 mA | −2.00 V | 11.00 V | active |
+| EE02 | JFET Self-Bias | Shockley | 2.00 mA | −2.00 V | 9.00 V | active |
+| EE03 | JFET Divider | Shockley | 4.13 mA | −1.13 V | 6.75 V | active |
+| EE04 | d-MOSFET Fixed | Shockley | 12.50 mA | 1.00 V | 8.75 V | active |
+| EE05 | d-MOSFET Self-Bias | Shockley | 2.00 mA | −2.00 V | 11.00 V | active |
+| EE06 | d-MOSFET Divider | Shockley | 11.27 mA | 0.75 V | 7.11 V | active |
+| EE07 | e-MOSFET Fixed | Square-law | 4.00 mA | 4.00 V | 7.00 V | active |
+| EE08 | e-MOSFET Divider | Square-law | 2.00 mA | 4.00 V | 10.00 V | active |
+| EE09 | e-MOSFET Feedback | Square-law | 4.00 mA | 4.00 V | 4.00 V | active |
+
+ทุกค่าคำนวณจากค่าอินพุตปัจจุบันจริง (ER-01) มีหน่วยและอ้างอิงแรงดันชัด (ER-03) ตรวจพื้นที่การทำงานก่อนยอมรับจุด Q (ER-02) และวาดกราฟ Transfer × Bias เส้นตรงจุด Q รวมทั้งเส้นโหลด Drain พร้อมจุด Q จากค่าคำนวณจริง (ER-04)
+
+กรณีตัด-off เช่น e-MOSFET ที่ VG ≤ VT จะรายงาน CUTOFF และไม่คำนวณกระแส (ตัวอย่างในชุดทดสอบอัตโนมัติ)
+
 ---
 
 ## บันทึกเบสไลน์
